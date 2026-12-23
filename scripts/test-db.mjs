@@ -427,7 +427,7 @@ await test('Ausführlich: Fazit ist begrenzt', () =>
 
 // --- Systematic attack checks over EVERY table and function in "daily" (also catches tables added later) ---
 // Tables the owner may write from the app; everything else is written by the server (service_role) only.
-const APP_WRITABLE = new Set(['settings', 'tasks', 'day_notes', 'groups', 'positions', 'push_subscriptions']);
+const APP_WRITABLE = new Set(['settings', 'tasks', 'day_notes', 'loans', 'groups', 'positions', 'push_subscriptions']);
 // Functions a signed-in user may call; all others are for the server only.
 const APP_CALLABLE = new Set(['is_owner']);
 const tables = (await db.query("select tablename from pg_tables where schemaname = 'daily' order by tablename")).rows.map((r) => r.tablename);
@@ -518,6 +518,50 @@ await test('Angriff: fremdes Konto ist kein Besitzer, auch nicht über is_owner(
     assert.equal((await db.query('select daily.is_owner() as ok')).rows[0].ok, false);
   }),
 );
+
+// --- Verliehen und geschuldet (0016) ---
+await asCommit('authenticated', OWNER, () =>
+  db.query("insert into daily.loans (direction, person, amount, loan_date, due_date) values ('lent', 'Beispielperson', 12.5, '2026-10-12', '2026-10-20')"),
+);
+
+await test('Verliehen: Besitzer legt an, hakt ab und löscht', () =>
+  as('authenticated', OWNER, async () => {
+    await db.query("insert into daily.loans (direction, person, item) values ('borrowed', 'Beispielperson', 'Ladekabel')");
+    assert.equal((await db.query('select * from daily.loans')).rowCount, 2);
+    assert.equal((await db.query('update daily.loans set done = true, done_at = now()')).rowCount, 2);
+    assert.equal((await db.query('delete from daily.loans')).rowCount, 2);
+  }),
+);
+
+await test('Verliehen: fremdes Konto sieht, ändert und legt nichts an', async () => {
+  await as('authenticated', OTHER, async () => {
+    assert.equal((await db.query('select * from daily.loans')).rowCount, 0);
+    assert.equal((await db.query('update daily.loans set done = true')).rowCount, 0);
+    assert.equal((await db.query('delete from daily.loans')).rowCount, 0);
+    await rejects(db.query("insert into daily.loans (direction, person, amount) values ('lent', 'x', 1)"), /row-level security/);
+  });
+  await as('authenticated', OWNER, () =>
+    rejects(db.query("insert into daily.loans (user_id, direction, person, amount) values ($1, 'lent', 'x', 1)", [OTHER]), /row-level security/),
+  );
+});
+
+await test('Verliehen: kein Zugriff ohne Anmeldung und keiner für die Edge Functions (KI, Vorlesen)', async () => {
+  for (const role of ['anon', 'service_role']) {
+    await as(role, null, () => rejects(db.query('select * from daily.loans'), /permission denied/));
+  }
+});
+
+await test('Verliehen: Eingaben werden geprüft', async () => {
+  const bad = [
+    "(direction, person, amount, item) values ('lent', 'x', 1, 'Buch')",
+    "(direction, person) values ('lent', 'x')",
+    "(direction, person, amount) values ('lent', 'x', 0)",
+    "(direction, person, amount) values ('lent', '', 1)",
+    "(direction, person, amount) values ('geschenkt', 'x', 1)",
+    "(direction, person, amount, loan_date, due_date) values ('lent', 'x', 1, '2026-10-12', '2026-10-11')",
+  ];
+  for (const sql of bad) await as('authenticated', OWNER, () => rejects(db.query(`insert into daily.loans ${sql}`), /check constraint/, sql));
+});
 
 await test('Migrationsstand wird festgehalten', async () => {
   const r = await db.query('select version from daily.schema_migrations order by version');

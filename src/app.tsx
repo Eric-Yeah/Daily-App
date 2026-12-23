@@ -10,7 +10,7 @@ import { pullSettings } from './lib/settingsSync';
 import { stopSpeech, useSpeech } from './lib/speech';
 import { useRoute } from './router';
 import { LockScreen, LoginPage, NoAccessPage } from './views/Access';
-import { MorePage } from './views/Pages';
+import { MoreTab } from './views/Pages';
 import { NewsTab } from './views/NewsTab';
 import { DepotTab } from './views/depot/Depot';
 import { Today } from './views/today/Today';
@@ -60,7 +60,7 @@ export function App() {
         {route === 'heute' && <Today />}
         {route === 'depot' && <DepotTab />}
         {route === 'news' && <NewsTab />}
-        {route === 'mehr' && <MorePage />}
+        {route === 'mehr' && <MoreTab />}
       </ErrorBoundary>
       <SpeechBar />
       <TabBar current={route} />

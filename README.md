@@ -51,7 +51,7 @@ Welche Ansicht vorgewählt ist und was die Countdowns anzeigen, hängt von der U
 
 | Befehl | Was er macht |
 |---|---|
-| `npm test` | Tests (Zahlenformat, Zeitlogik, Sperre, Aufgaben, ISIN, CSV inkl. Mac-Formate, Depot-Berechnung) |
+| `npm test` | Tests (Zahlenformat, Zeitlogik, Sperre, Aufgaben, Verliehenes, ISIN, CSV inkl. Mac-Formate, Depot-Berechnung) |
 | `npm run test:db` | Datenbank-Tests: Migrationen und Row Level Security in einer Test-Datenbank (nie die echte) |
 | `npm run test:e2e` | Browser-Test fürs Vorlesen: baut die App wie veröffentlicht (mit CSP und Service Worker), tippt bei 390 px auf „Briefing anhören“ und prüft, dass echtes MP3 abspielt (Pause, Weiter, Vor, Zurück). Google und Supabase sind dabei nachgebildet. Braucht einen Playwright-Chromium |
 | `npm run check:public` | Prüft, dass nichts Privates im Code steht |
@@ -216,6 +216,14 @@ select status, return_message, start_time from cron.job_run_details order by sta
 - **Training:** Daily liest die Tageszusammenfassungen, die Overload schon an die Study App schickt (Einheiten, Minuten, Art). Daraus: heute trainiert oder nicht, diese und letzte Woche, Streak in Wochen, zuletzt, Wochenleiste. Den Trainingsplan teilt Overload nicht, deshalb steht dort kein „geplant 16:30“. Voraussetzung: In Overload ist „Study App verbinden“ eingerichtet.
 - **Dein Tag:** aus der Study App der Stundenplan und die Vertretungen von heute (Stand: dein letzter Lanis-Abruf in der Study App) und Klausuren der nächsten 14 Tage.
 - Daily liest diese Daten nur und ändert nichts an Overload oder der Study App.
+
+## Verliehen und geschuldet (ab 0.18)
+
+Unter *Mehr → Verliehen und geschuldet* hältst du fest, was du verliehen oder geliehen hast: Person, Betrag **oder** Gegenstand, Datum und optional „zurück bis“. Ist etwas offen, steht unter „Heute“ eine Karte mit den Summen und den nächsten vier Einträgen; ist nichts offen, fehlt sie. Ein Tipp auf den Haken markiert einen Eintrag als erledigt, 5 Sekunden lang geht „Rückgängig“, später unter *Erledigte anzeigen*.
+
+**Einmalig einrichten (du klickst):** Supabase → *SQL Editor* → *+ New query* → Inhalt von [`supabase/migrations/0016_loans.sql`](supabase/migrations/0016_loans.sql) einfügen → *Run*. Vorher bleibt die Karte aus und die Seite meldet „gerade nicht verfügbar“.
+
+**Nicht an die KI, nicht vorgelesen:** Die Tabelle `daily.loans` hat dieselbe Row Level Security wie die Aufgaben. Zusätzlich hat die Server-Rolle der Edge Functions (`service_role`) dort keine Rechte, KI und Briefings kommen also nicht an die Daten. Die Karte lädt sie getrennt von den Daten, aus denen der Vorlesetext entsteht; `src/data/loansPrivacy.test.ts` prüft das. Führst du `0001_daily_core.sql` noch einmal aus, danach auch `0016_loans.sql` wiederholen, weil 0001 der Server-Rolle Rechte auf alle Tabellen gibt.
 
 ## Sicherheit und Datenschutz
 

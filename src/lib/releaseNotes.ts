@@ -9,6 +9,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.18.0',
+    date: '2026-12-23',
+    title: 'Verliehen und geschuldet',
+    notes: [
+      'Neu unter Mehr: Halte fest, was du verliehen oder geliehen hast, mit Person, Betrag oder Gegenstand, Datum und auf Wunsch „zurück bis“.',
+      'Ist etwas offen, zeigt „Heute“ dazu eine Karte: oben die Summen „Du bekommst“ und „Du schuldest“, Überfälliges steht zuerst und ist rot.',
+      'Ein Tipp auf den Haken markiert einen Eintrag als erledigt. 5 Sekunden lang kannst du das direkt rückgängig machen.',
+      'Diese Einträge gehen nicht an die KI und werden nicht vorgelesen.',
+    ],
+  },
+  {
     version: '0.17.8',
     date: '2026-10-28',
     title: 'Ausgeblendete Beträge antippen',

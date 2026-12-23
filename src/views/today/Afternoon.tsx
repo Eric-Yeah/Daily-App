@@ -1,6 +1,7 @@
 import type { JSX } from 'preact';
 import { BlockView } from '../../components/Block';
 import { Header, useGreeting } from '../../components/Header';
+import { LoanCard } from '../../components/Loans';
 import { ListenButton } from '../../components/Listen';
 import { MarketOpenCard, useMarketOpen } from '../../components/MarketOpen';
 import { LiveBlogCard, useLiveBlog } from '../../components/Wrap';
@@ -143,6 +144,8 @@ export function Afternoon({ source, now, switcher }: { source: DataSource; now: 
           </section>
         )}
       </BlockView>
+
+      <LoanCard />
       </ViewState>
     </>
   );

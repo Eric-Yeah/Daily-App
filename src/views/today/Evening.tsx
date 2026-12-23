@@ -3,6 +3,7 @@ import { BlockView } from '../../components/Block';
 import { CloseDayCard, NewsList } from '../../components/Content';
 import { ListenButton } from '../../components/Listen';
 import { Header, useGreeting } from '../../components/Header';
+import { LoanCard } from '../../components/Loans';
 import { useWrap, WrapCard } from '../../components/Wrap';
 import { Axis, DepotHeadline, EventList, ExternalLink, GroupBars, IntradayChart, KpiTiles, MissingNote, NumberedCard, UsMiniChart } from '../../components/Market';
 import { empty, type DataSource } from '../../data/types';
@@ -92,6 +93,8 @@ export function Evening({ source, now, switcher }: { source: DataSource; now: Da
       <BlockView block={data?.periods} skeletonHeight={90} hideWhenEmpty>
         {(items) => <KpiTiles items={items} columns={3} />}
       </BlockView>
+
+      <LoanCard />
 
       <CloseDayCard store={source.tasks} notes={source.notes} day={today(now)} training={data?.trainingDone ?? empty('')} />
       </ViewState>

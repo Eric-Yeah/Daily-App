@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { SkeletonCard, StateCard } from '../../components/Block';
+import { Field } from '../../components/Field';
 import { Header } from '../../components/Header';
 import { useDepot, type Group, type Position, type PositionDraft } from '../../data/depot';
 import { formatInputNumber, parseInputNumber } from '../../lib/format';
@@ -339,15 +340,5 @@ function PositionForm({
         </button>
       )}
     </form>
-  );
-}
-
-function Field({ label, error, children }: { label: string; error?: string; children: preact.ComponentChildren }) {
-  return (
-    <label class="field">
-      <span class="field__label">{label}</span>
-      {children}
-      {error && <span class="form-error">{error}</span>}
-    </label>
   );
 }

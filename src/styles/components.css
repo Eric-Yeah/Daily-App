@@ -1913,3 +1913,133 @@ a.button--secondary:hover {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+
+/* ---------- Verliehen und geschuldet (large on purpose) ---------- */
+.card h2.loan-title {
+  font-size: 20px;
+}
+.loan-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.loan-total {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--bg);
+  border-radius: var(--radius-tile);
+  padding: 12px;
+}
+.loan-total__label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.loan-total__value {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.loan-list {
+  gap: 0;
+}
+.loan {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 76px;
+  padding: 10px 0;
+  border-top: 1px solid var(--divider);
+}
+.loan__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  cursor: pointer;
+}
+.loan__main input {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  accent-color: var(--check);
+}
+.loan__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.loan__person {
+  font-size: 18px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.loan__status {
+  font-size: 15px;
+  color: var(--muted);
+}
+.loan__status.neg {
+  color: var(--neg);
+}
+.loan__side {
+  flex: none;
+  max-width: 42%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+.loan__amount {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.loan__item {
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.loan--done .loan__person,
+.loan--done .loan__amount,
+.loan--done .loan__item {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.loan__action {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.segmented--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: var(--bg);
+}
+.field-row--top {
+  align-items: start;
+}
+.button--link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+/* iOS sizes native date fields by their content; without this they can outgrow the column. */
+.field input[type='date'] {
+  -webkit-appearance: none;
+  appearance: none;
+}

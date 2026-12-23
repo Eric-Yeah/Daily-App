@@ -2,6 +2,7 @@ import type { JSX } from 'preact';
 import { BlockView } from '../../components/Block';
 import { AlertCard, DayCard, NewsList, TaskCard, TrainingCard } from '../../components/Content';
 import { Header, useGreeting } from '../../components/Header';
+import { LoanCard } from '../../components/Loans';
 import { ListenButton } from '../../components/Listen';
 import { MarketOpenCard, useMarketOpen } from '../../components/MarketOpen';
 import { useWrap, WrapCard } from '../../components/Wrap';
@@ -96,6 +97,8 @@ export function Morning({ source, now, switcher }: { source: DataSource; now: Da
       </BlockView>
 
       <TaskCard store={source.tasks} />
+
+      <LoanCard />
       </ViewState>
     </>
   );

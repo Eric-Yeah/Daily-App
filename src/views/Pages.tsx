@@ -9,15 +9,31 @@ import { isClockPinned } from '../lib/clock';
 import { updateSettings, useSettings } from '../lib/settings';
 import { getPrefs, RATES, setPrefs, speakSample, speechSupported, stopSpeech, useSpeech, VOICES } from '../lib/speech';
 import { parseHHMM } from '../lib/time';
+import { useSubPath } from '../router';
+import { LoansPage } from './loans/Loans';
 
 export const DISCLAIMER =
   'Informationen, keine Anlageberatung. KI-Zusammenfassungen können Fehler enthalten, bitte das Original prüfen.';
 
-export function MorePage() {
+/** "Mehr" tab: #/mehr and #/mehr/verliehen/… */
+export function MoreTab() {
+  const [first, ...rest] = useSubPath();
+  return first === 'verliehen' ? <LoansPage path={rest} /> : <MorePage />;
+}
+
+function MorePage() {
   const s = useSettings();
   return (
     <main class="page">
       <Header dateLine="Einstellungen und Hinweise" title="Mehr" />
+
+      <section class="card gap-12">
+        <h2>Verliehen und geschuldet</h2>
+        <p class="card-sub card-sub--loose">Wer dir etwas schuldet und was du zurückgeben musst. Offenes steht auch unter „Heute“.</p>
+        <a class="button button--secondary button--wide button--link" href="#/mehr/verliehen">
+          Öffnen
+        </a>
+      </section>
 
       <section class="card gap-8">
         <h2>Anzeige</h2>
