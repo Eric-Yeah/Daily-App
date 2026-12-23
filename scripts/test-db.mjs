@@ -427,7 +427,7 @@ await test('Ausführlich: Fazit ist begrenzt', () =>
 
 // --- Systematic attack checks over EVERY table and function in "daily" (also catches tables added later) ---
 // Tables the owner may write from the app; everything else is written by the server (service_role) only.
-const APP_WRITABLE = new Set(['settings', 'tasks', 'day_notes', 'loans', 'groups', 'positions', 'push_subscriptions']);
+const APP_WRITABLE = new Set(['settings', 'tasks', 'day_notes', 'loans', 'trips', 'groups', 'positions', 'push_subscriptions']);
 // Functions a signed-in user may call; all others are for the server only.
 const APP_CALLABLE = new Set(['is_owner']);
 const tables = (await db.query("select tablename from pg_tables where schemaname = 'daily' order by tablename")).rows.map((r) => r.tablename);
