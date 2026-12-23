@@ -9,6 +9,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.20.1',
+    date: '2026-12-23',
+    title: 'Öffnet ohne Face ID',
+    notes: [
+      'Daily öffnet sich direkt, ohne Face ID. Gesperrt ist nur noch das Depot.',
+      'Willst du die ganze App sperren, geht das weiter unter Mehr → Sicherheit → „Ganze App sperren“.',
+    ],
+  },
+  {
     version: '0.20.0',
     date: '2026-12-23',
     title: 'Wann los',

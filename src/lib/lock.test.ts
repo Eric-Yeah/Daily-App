@@ -56,3 +56,19 @@ describe('Depot lock', () => {
     expect(lockState().depotLocked).toBe(true);
   });
 });
+
+describe('whole app', () => {
+  const start = async (choice: string | null) => {
+    const data: Record<string, string | null> = { 'daily:lock': '{"id":"YQ","createdAt":"2026-10-11"}', 'daily:app-lock': choice };
+    vi.stubGlobal('localStorage', { getItem: (k: string) => data[k] ?? null, setItem: () => {}, removeItem: () => {} });
+    vi.resetModules();
+    return (await import('./lock')).lockState();
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('opens without Face ID unless the switch is on; the Depot stays locked', async () => {
+    expect(await start(null)).toMatchObject({ locked: false, depotLocked: true });
+    expect(await start('0')).toMatchObject({ locked: false, depotLocked: true });
+    expect(await start('1')).toMatchObject({ locked: true, depotLocked: true });
+  });
+});

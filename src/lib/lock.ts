@@ -16,7 +16,7 @@ export interface LockMethod {
 }
 
 const CRED_KEY = 'lock';
-const APP_LOCK_KEY = 'app-lock'; // '1' or '0'; not set = on (Face ID set up before the switch existed)
+const APP_LOCK_KEY = 'app-lock'; // '1' = on; anything else, also not set, = off: only the Depot is locked
 
 interface StoredCredential {
   id: string; // base64url credential id
@@ -59,7 +59,6 @@ export const webAuthnLock: LockMethod = {
 
   async enroll() {
     const existing = stored();
-    const hadChoice = storage.get(APP_LOCK_KEY) != null || existing !== null;
     const cred = (await navigator.credentials.create({
       publicKey: {
         challenge: randomBytes(32),
@@ -82,8 +81,6 @@ export const webAuthnLock: LockMethod = {
     })) as PublicKeyCredential | null;
     if (!cred) throw new Error('Einrichtung abgebrochen');
     storage.setJSON(CRED_KEY, { id: toBase64Url(new Uint8Array(cred.rawId)), createdAt: new Date().toISOString() });
-    // A fresh setup guards the Depot; locking the whole app as well is a separate choice.
-    if (!hadChoice) storage.set(APP_LOCK_KEY, '0');
   },
 
   async verify() {
@@ -106,7 +103,7 @@ export const webAuthnLock: LockMethod = {
 export const biometricReady = (): boolean => stored() !== null;
 
 /** The whole app is locked, not only the Depot. */
-export const appLockEnabled = (): boolean => biometricReady() && storage.get(APP_LOCK_KEY) !== '0';
+export const appLockEnabled = (): boolean => biometricReady() && storage.get(APP_LOCK_KEY) === '1';
 
 export function setAppLock(on: boolean): void {
   storage.set(APP_LOCK_KEY, on ? '1' : '0');
