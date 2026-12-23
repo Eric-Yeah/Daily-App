@@ -1,5 +1,6 @@
 import { AREAS } from '../../alltag/areas';
 import { StaleNote } from '../../components/Block';
+import { CalendarSuggestions } from '../../components/CalendarSuggestions';
 import { Header, MockBanner, useGreeting } from '../../components/Header';
 import { ListenButton } from '../../components/Listen';
 import { useViewData, ViewState } from '../../components/ViewData';
@@ -35,6 +36,7 @@ export function Today() {
         title={title}
         pill={weather ? `${formatNumber(weather.tempC)}° · ${weather.text}` : undefined}
       />
+      <CalendarSuggestions limit={1} />
       <ViewState view={view}>
         <ListenButton id="day" title="Dein Tag" script={dayScript(data, { now, timeZone, name: displayName }, greeting)} pending={!data} />
         {AREAS.map(({ id, Today: Card }) => Card && <Card key={id} data={data} source={source} now={now} moment={moment} />)}

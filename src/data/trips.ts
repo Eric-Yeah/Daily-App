@@ -24,6 +24,10 @@ export interface Trip {
   date: string | null; // "2026-10-12", set only for a single day
   bufferMin: number;
   schoolOnly: boolean; // weekly ones pause during the school holidays
+  // Series from the calendar; the form does not change them.
+  startsOn?: string | null;
+  endsOn?: string | null;
+  skipDates?: string[];
 }
 export type TripDraft = Omit<Trip, 'id'> & { id?: string };
 
@@ -49,17 +53,20 @@ export const hasDrive = (t: Pick<Trip, 'destination'>): boolean => t.destination
 const LOOK_DAYS = 70;
 
 /** The next time to be there, or null when a single trip is over. A trip counts until its arrival time. */
-export function nextArrival(t: Pick<Trip, 'arriveAt' | 'weekdays' | 'date' | 'schoolOnly'>, now: Date, timeZone: string, holidays: Holiday[] = []): Date | null {
+export function nextArrival(t: Pick<Trip, 'arriveAt' | 'weekdays' | 'date' | 'schoolOnly' | 'startsOn' | 'endsOn' | 'skipDates'>, now: Date, timeZone: string, holidays: Holiday[] = []): Date | null {
   const at = (iso: string) => fromZonedWallTime(`${iso}T${t.arriveAt}`, timeZone);
   if (t.date) {
     const d = at(t.date);
     return d && d > now ? d : null;
   }
-  const noon = Date.parse(`${isoDate(zonedParts(now, timeZone))}T12:00:00Z`);
+  const today = isoDate(zonedParts(now, timeZone));
+  const noon = Date.parse(`${t.startsOn && t.startsOn > today ? t.startsOn : today}T12:00:00Z`);
   for (let i = 0; i <= LOOK_DAYS; i++) {
     const day = new Date(noon + i * DAY);
     if (!t.weekdays.includes(((day.getUTCDay() + 6) % 7) + 1)) continue;
     const iso = day.toISOString().slice(0, 10);
+    if (t.endsOn && iso > t.endsOn) break;
+    if (t.skipDates?.includes(iso)) continue;
     if (t.schoolOnly && holidayOn(holidays, iso)) continue;
     const d = at(iso);
     if (d && d > now) return d;
@@ -185,6 +192,8 @@ export interface TripStore {
   /** Driving time that arrives at `target`; `guessSec` is the last known one and saves a request. */
   route(t: Trip, target: Date, guessSec?: number): Promise<RouteResult>;
   subscribe(listener: () => void): () => void;
+  /** Read again, because something else wrote to the table. */
+  reload?(): void;
 }
 
 interface Row {
@@ -198,9 +207,12 @@ interface Row {
   buffer_min: number;
   end_at: string | null;
   school_only: boolean;
+  starts_on: string | null;
+  ends_on: string | null;
+  skip_dates: string[] | null;
 }
 
-const COLUMNS = 'id,title,origin,destination,arrive_at,weekdays,trip_date,buffer_min,end_at,school_only';
+const COLUMNS = 'id,title,origin,destination,arrive_at,weekdays,trip_date,buffer_min,end_at,school_only,starts_on,ends_on,skip_dates';
 const SAVE_ERROR = 'Speichern gerade nicht möglich. Versuch es gleich nochmal.';
 
 /** Whatever the function answered, as a result; anything unexpected is an error. */
@@ -211,11 +223,19 @@ export function readRouteAnswer(data: unknown): RouteResult {
   return { status: 'ok', durationSec: d.durationSec, staticSec: d.staticSec ?? d.durationSec, meters: d.meters ?? 0, approx: d.approx === true };
 }
 
+const localChanges = new Set<() => void>();
+/** Told after a routine was saved or deleted in this app. */
+export function onLocalTripChange(listener: () => void): () => void {
+  localChanges.add(listener);
+  return () => void localChanges.delete(listener);
+}
+
 function createSupabaseTrips(): TripStore {
   const listeners = new Set<() => void>();
   const finish = (error: unknown) => {
     if (error) return SAVE_ERROR;
     listeners.forEach((l) => l());
+    localChanges.forEach((l) => l());
     return null;
   };
   const table = () => daily().from('trips');
@@ -223,7 +243,7 @@ function createSupabaseTrips(): TripStore {
     async load() {
       const { data, error } = await table().select(COLUMNS).order('created_at');
       if (error) return failed('Deine Routinen sind gerade nicht verfügbar.');
-      return ok((data as Row[]).map((r) => ({ id: r.id, title: r.title, origin: r.origin, destination: r.destination, arriveAt: r.arrive_at.slice(0, 5), weekdays: r.weekdays, date: r.trip_date, bufferMin: r.buffer_min, until: r.end_at?.slice(0, 5) ?? null, schoolOnly: r.school_only })));
+      return ok((data as Row[]).map((r) => ({ id: r.id, title: r.title, origin: r.origin, destination: r.destination, arriveAt: r.arrive_at.slice(0, 5), weekdays: r.weekdays, date: r.trip_date, bufferMin: r.buffer_min, until: r.end_at?.slice(0, 5) ?? null, schoolOnly: r.school_only, startsOn: r.starts_on, endsOn: r.ends_on, skipDates: r.skip_dates ?? [] })));
     },
     async save({ id, title, origin, destination, arriveAt, until, weekdays, date, bufferMin, schoolOnly }) {
       const row = { title, origin, destination, arrive_at: arriveAt, end_at: until, weekdays, trip_date: date, buffer_min: bufferMin, school_only: schoolOnly };
@@ -246,6 +266,7 @@ function createSupabaseTrips(): TripStore {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    reload: () => listeners.forEach((l) => l()),
   };
 }
 

@@ -235,6 +235,27 @@ Jeder Bereich ist **ein Eintrag** in `src/alltag/areas.tsx`: Symbol mit Farbe, S
 
 **Einmalig einrichten:** Supabase → *SQL Editor* → Inhalt von [`supabase/migrations/0018_routines.sql`](supabase/migrations/0018_routines.sql) → *Run*, **bevor** die neue Version veröffentlicht wird.
 
+## Apple Kalender (ab 0.22)
+
+„Wann los“ und der iCloud-Kalender **Events** werden abgeglichen (Edge Function `daily-calendar`), immer wenn die App offen ist: beim Öffnen, beim Zurückkehren, alle paar Minuten und nach jeder Änderung.
+
+- Neue Kalendertermine werden nur vorgeschlagen (unter „Heute“ und „Wann los“): Ort und Start prüfen, dann bestätigen oder ablehnen. Abgelehnte fragt die App nicht noch einmal ab. Routinen aus der App stehen ohne Nachfrage im Kalender.
+- Bei bestätigten Terminen gelten spätere Änderungen und Löschungen auf beiden Seiten ohne Nachfrage.
+- Vorgeschlagen werden einzelne Termine und wöchentliche oder tägliche Serien mit Uhrzeit. Ausgelassene und verschobene einzelne Tage einer Serie kommen mit.
+- Ein Ort im Termin ist das Fahrtziel, Start ist dein üblicher Start.
+- Nicht vorgeschlagen (bleiben unverändert im Kalender): ganztägige, mehrtägige, monatliche, jährliche und zweiwöchentliche Termine.
+- Haben sich App und Kalender beide geändert, gewinnt der Kalender.
+- Verschobene einzelne Tage ändert man im Kalender, nicht in der App.
+- „Gehört zur Schule“ kennt der Kalender nicht: Dort bleiben die Termine auch in den Ferien stehen.
+
+**Einmalig einrichten:**
+
+1. Migration [`supabase/migrations/0019_calendar.sql`](supabase/migrations/0019_calendar.sql) im *SQL Editor* ausführen.
+2. `npx supabase functions deploy daily-calendar --no-verify-jwt --use-api --project-ref <ref>`
+3. Der Kalender „Events“ muss in der Kalender-App unter iCloud liegen.
+4. Auf account.apple.com unter *Anmeldung und Sicherheit* ein app-spezifisches Passwort erstellen. Es gilt auch für iCloud-Mail und Kontakte, lässt sich dort aber jederzeit widerrufen.
+5. In Supabase unter *Edge Functions → Secrets* `DAILY_ICLOUD_USER` (Apple-ID) und `DAILY_ICLOUD_APP_PASSWORD` eintragen.
+
 ## Verliehen und geschuldet (ab 0.18)
 
 Unter *Alltag → Verliehen und geschuldet* hältst du fest, was du verliehen oder geliehen hast: Person, Betrag **oder** Gegenstand, Datum und optional „zurück bis“. Unter „Heute“ steht ein Eintrag nur, wenn er überfällig oder in den nächsten 3 Tagen fällig ist. Ein Tipp auf den Haken markiert einen Eintrag als erledigt, 5 Sekunden lang geht „Rückgängig“, später unter *Erledigte anzeigen*.

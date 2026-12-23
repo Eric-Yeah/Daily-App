@@ -35,6 +35,12 @@ describe('routines', () => {
     expect(nextArrival(school, at('2026-12-23T05:00:00Z'), TZ, holidays)).toEqual(at('2027-01-13T06:45:00Z'));
     expect(nextArrival({ ...school, schoolOnly: false }, at('2026-12-23T05:00:00Z'), TZ, holidays)).toEqual(at('2026-12-23T06:45:00Z'));
   });
+  it('from the calendar start later, end, and leave days out', () => {
+    const series = { ...trip, weekdays: [3], startsOn: '2027-03-03', endsOn: '2027-03-17', skipDates: ['2027-03-10'] };
+    expect(nextArrival(series, at('2026-12-01T05:00:00Z'), TZ)).toEqual(at('2027-03-03T06:45:00Z'));
+    expect(nextArrival(series, at('2027-03-04T05:00:00Z'), TZ)).toEqual(at('2027-03-17T06:45:00Z'));
+    expect(nextArrival(series, at('2027-03-18T05:00:00Z'), TZ)).toBeNull();
+  });
   it('can be without a drive and show two hours before', () => {
     const u = { trip: { ...trip, origin: '', destination: '' }, arrival: at('2026-10-12T15:00:00Z') };
     expect(showOnToday(u, undefined, at('2026-10-12T12:59:00Z'))).toBe(false);

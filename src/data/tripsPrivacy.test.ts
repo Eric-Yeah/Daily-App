@@ -7,7 +7,12 @@ const files = import.meta.glob(
   { query: '?raw', import: 'default', eager: true },
 ) as Record<string, string>;
 
+// The one exception: "daily-calendar" keeps the routines in step with the owner's own iCloud calendar.
+const CALENDAR = /calendar(Sync|Ics|Handler)?(\.test)?\.ts$|daily-calendar|caldav\.ts$/;
+const calendar = Object.entries(files).filter(([file]) => CALENDAR.test(file));
+
 describe('trips stay private', () => {
   it('finds the files it is meant to check', () => expect(Object.keys(files).length).toBeGreaterThan(20));
-  it.each(Object.entries(files))('%s does not use them', (_file, code) => expect(code).not.toMatch(/\btrips?\b/i));
+  it.each(calendar)('%s uses no AI and no read-aloud', (_file, code) => expect(code).not.toMatch(/from '\.\/(ai|tts|wrap|briefing)(\.ts)?'|_shared\/(ai|tts|wrap|briefing)\.ts|anthropic|groq|openai/i));
+  it.each(Object.entries(files).filter(([file]) => !CALENDAR.test(file)))('%s does not use them', (_file, code) => expect(code).not.toMatch(/\btrips?\b/i));
 });

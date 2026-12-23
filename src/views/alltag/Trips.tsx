@@ -1,14 +1,18 @@
 import { useState } from 'preact/hooks';
 import { SkeletonCard, StateCard } from '../../components/Block';
+import { CalendarCard } from '../../components/CalendarCard';
+import { CalendarSuggestions } from '../../components/CalendarSuggestions';
 import { ExternalLink } from '../../components/ExternalLink';
 import { Field } from '../../components/Field';
 import { Header } from '../../components/Header';
 import { driveText, GoogleMapsMark, routeProblem, timeText } from '../../components/Trips';
 import { hasDrive, leaveTime, mapsUrl, nextArrival, parseTrip, routeKey, upcoming, useRoutes, useTrips, weekdaysText, type RouteResult, type Trip, type TripErrors, type TripStore, type Upcoming } from '../../data/trips';
+import { useCalendarState } from '../../data/calendar';
 import { today } from '../../data/personal';
 import { now as appNow, useNow } from '../../lib/clock';
 import { useHolidays } from '../../lib/holidays';
 import { formatDayShort, formatTime } from '../../lib/format';
+import { currentSession } from '../../lib/auth';
 import { useSettings } from '../../lib/settings';
 import { isoDate, zonedParts } from '../../lib/time';
 import { go } from '../../router';
@@ -56,6 +60,7 @@ export function dayWord(d: Date, now: Date, timeZone: string): string {
 function TripsHome({ store, trips }: { store: TripStore; trips: Trip[] }) {
   const { timeZone } = useSettings();
   const now = useNow();
+  const calendar = useCalendarState();
   const [asked, setAsked] = useState<string[]>([]); // looked up on tap, for trips further ahead
   const holidays = useHolidays(today(now));
   const next = upcoming(trips, now, timeZone, holidays);
@@ -69,6 +74,7 @@ function TripsHome({ store, trips }: { store: TripStore; trips: Trip[] }) {
       <a class="button button--wide button--link" href={`#/${HOME}/neu`}>
         Neue Routine
       </a>
+      <CalendarSuggestions />
       {trips.length === 0 && (
         <StateCard message="Trag ein, wann du wo sein musst. Mit Fahrt rechnet Daily mit dem Verkehr aus, wann du los musst. Beides steht 2 Stunden vorher unter „Heute“." />
       )}
@@ -93,6 +99,7 @@ function TripsHome({ store, trips }: { store: TripStore; trips: Trip[] }) {
           </ul>
         </section>
       )}
+      {currentSession() && <CalendarCard state={calendar} timeZone={timeZone} />}
       <a class="button button--secondary button--wide button--link" href="#/alltag">
         Zum Alltag
       </a>
@@ -121,6 +128,7 @@ function TripRow({ up, route, asking, now, timeZone, onAsk }: { up: Upcoming; ro
       <p class="card-sub">
         {trip.date ? formatDayShort(arrival, timeZone) : weekdaysText(trip.weekdays)}
         {hasDrive(trip) ? `, da sein um ${trip.arriveAt}, ${trip.bufferMin} Min. Puffer` : `, ${timeText(trip)}`}
+        {trip.endsOn ? `, bis ${formatDayShort(new Date(`${trip.endsOn}T00:00:00Z`), 'UTC')}` : ''}
         {trip.schoolOnly ? ', nicht in den Ferien' : ''}
       </p>
       {!hasDrive(trip) ? (
@@ -179,7 +187,7 @@ function TripForm({ store, trips, existing }: { store: TripStore; trips: Trip[];
     else go(HOME);
   };
   const del = async () => {
-    if (!existing || !confirm(`„${existing.title}“ wirklich löschen? Das lässt sich nicht rückgängig machen.`)) return;
+    if (!existing || !confirm(`„${existing.title}“ wirklich löschen? Sie verschwindet auch aus dem Kalender „Events“. Das lässt sich nicht rückgängig machen.`)) return;
     const err = await store.remove(existing.id);
     if (err) setErrors({ form: err });
     else go(HOME);

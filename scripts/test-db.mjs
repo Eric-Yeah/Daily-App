@@ -427,7 +427,7 @@ await test('Ausführlich: Fazit ist begrenzt', () =>
 
 // --- Systematic attack checks over EVERY table and function in "daily" (also catches tables added later) ---
 // Tables the owner may write from the app; everything else is written by the server (service_role) only.
-const APP_WRITABLE = new Set(['settings', 'tasks', 'day_notes', 'loans', 'trips', 'groups', 'positions', 'push_subscriptions']);
+const APP_WRITABLE = new Set(['settings', 'tasks', 'day_notes', 'loans', 'trips', 'calendar_links', 'groups', 'positions', 'push_subscriptions']);
 // Functions a signed-in user may call; all others are for the server only.
 const APP_CALLABLE = new Set(['is_owner']);
 const tables = (await db.query("select tablename from pg_tables where schemaname = 'daily' order by tablename")).rows.map((r) => r.tablename);
@@ -584,7 +584,7 @@ await test('Wann los: fremdes Konto, ohne Anmeldung und Edge Functions kommen ni
   });
   for (const role of ['anon', 'service_role']) await as(role, null, () => rejects(db.query('select * from daily.trips'), /permission denied/));
   // 0018: the Study App's planning reads name and times, never an address
-  await as('service_role', null, () => db.query('select user_id, title, arrive_at, end_at, weekdays, trip_date, school_only from daily.trips'));
+  await as('service_role', null, () => db.query('select user_id, title, arrive_at, end_at, weekdays, trip_date, school_only, starts_on, ends_on, skip_dates from daily.trips'));
   for (const sql of ['select origin from daily.trips', 'select destination from daily.trips', 'delete from daily.trips']) {
     await as('service_role', null, () => rejects(db.query(sql), /permission denied/));
   }

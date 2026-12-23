@@ -3,6 +3,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { SpeechBar } from './components/Listen';
 import { TabBar } from './components/TabBar';
 import { UpdateBanner, WhatsNew } from './components/Updates';
+import { useCalendarSync } from './data/calendar';
 import { useAuth } from './lib/auth';
 import { closeDepot, useLock } from './lib/lock';
 import { useResync } from './lib/resync';
@@ -20,6 +21,8 @@ export function App() {
   const lock = useLock();
   const route = useRoute();
   const speech = useSpeech();
+
+  useCalendarSync(auth.status === 'ready' && !lock.locked);
 
   // Nothing is read aloud behind the lock or the privacy cover.
   useEffect(() => {

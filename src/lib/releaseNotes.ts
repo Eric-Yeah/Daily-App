@@ -9,6 +9,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.22.0',
+    date: '2026-12-23',
+    title: 'Apple Kalender',
+    notes: [
+      '„Wann los“ lässt sich mit deinem iCloud-Kalender „Events“ abgleichen.',
+      'Neue Termine aus dem Kalender erscheinen unter „Heute“ und „Wann los“: mit Ort eintragen, bestätigen oder ablehnen.',
+      'Routinen, die du in der App anlegst, stehen von selbst im Kalender.',
+      'Abgeglichen wird beim Öffnen der App, beim Zurückkehren und nach jeder Änderung.',
+      'Ganztägige, monatliche und zweiwöchentliche Termine bleiben nur im Kalender. „Wann los“ zeigt, welche das sind.',
+      'Die Einrichtung steht unter Alltag → Wann los → Apple Kalender.',
+    ],
+  },
+  {
     version: '0.21.0',
     date: '2026-12-23',
     title: 'Routinen und Ferien',
