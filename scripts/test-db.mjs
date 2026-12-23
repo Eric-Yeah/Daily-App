@@ -563,6 +563,34 @@ await test('Verliehen: Eingaben werden geprüft', async () => {
   for (const sql of bad) await as('authenticated', OWNER, () => rejects(db.query(`insert into daily.loans ${sql}`), /check constraint/, sql));
 });
 
+// --- Wann los (0017) ---
+const TRIP = "insert into daily.trips (title, origin, destination, arrive_at, weekdays, trip_date) values ('Beispielziel', 'Beispielstraße 1', 'Musterweg 2', '07:45', ";
+await asCommit('authenticated', OWNER, () => db.query(`${TRIP} '{1,2,3}', null)`));
+
+await test('Wann los: Besitzer legt an, ändert und löscht', () =>
+  as('authenticated', OWNER, async () => {
+    await db.query(`${TRIP} '{}', '2026-10-20')`);
+    assert.equal((await db.query('select * from daily.trips')).rowCount, 2);
+    assert.equal((await db.query('update daily.trips set buffer_min = 15')).rowCount, 2);
+    assert.equal((await db.query('delete from daily.trips')).rowCount, 2);
+  }),
+);
+
+await test('Wann los: fremdes Konto, ohne Anmeldung und Edge Functions kommen nicht an die Adressen', async () => {
+  await as('authenticated', OTHER, async () => {
+    assert.equal((await db.query('select * from daily.trips')).rowCount, 0);
+    assert.equal((await db.query('delete from daily.trips')).rowCount, 0);
+    await rejects(db.query(`${TRIP} '{1}', null)`), /row-level security/);
+  });
+  for (const role of ['anon', 'service_role']) await as(role, null, () => rejects(db.query('select * from daily.trips'), /permission denied/));
+});
+
+await test('Wann los: genau eins von Wochentagen und Datum, nur echte Wochentage', async () => {
+  for (const bad of ["'{}', null)", "'{1}', '2026-10-20')", "'{0}', null)", "'{8}', null)"]) {
+    await as('authenticated', OWNER, () => rejects(db.query(TRIP + bad), /check constraint/, bad));
+  }
+});
+
 await test('Migrationsstand wird festgehalten', async () => {
   const r = await db.query('select version from daily.schema_migrations order by version');
   assert.deepEqual(

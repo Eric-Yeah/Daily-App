@@ -3,13 +3,18 @@ import { InlineState, SkeletonCard, StateCard } from '../components/Block';
 import { CloseDayCard, TaskCard, TrainingCard, useTasks } from '../components/Content';
 import { DayCard, ExamCard, NextCard } from '../components/Day';
 import { LoanCard } from '../components/Loans';
+import { LeaveCard } from '../components/Trips';
 import { isOverdue, useLoans } from '../data/loans';
 import { today } from '../data/personal';
+import { showOnToday, upcoming, useRoutes, useTrips, worthAsking } from '../data/trips';
 import { empty, type DayData, type DaySource } from '../data/types';
 import { now as appNow } from '../lib/clock';
 import { examsSoon, nextUp, trainingNow, type Moment } from '../lib/relevance';
+import { formatTime } from '../lib/format';
+import { useSettings } from '../lib/settings';
 import { inDaysText } from '../lib/studyday';
 import { LoansPage } from '../views/alltag/Loans';
+import { dayWord, TripsPage } from '../views/alltag/Trips';
 
 // The parts of everyday life. Each one is a single entry here: its place in the tab "Alltag", its page, and the
 // card for "Heute", which decides by itself whether it matters right now (it renders nothing if not).
@@ -27,7 +32,7 @@ export interface Area {
   title: string;
   /** Coloured tile in the overview; every area with a page has one. */
   icon?: JSX.Element;
-  color?: 'blue' | 'green' | 'orange' | 'violet';
+  color?: 'blue' | 'teal' | 'green' | 'orange' | 'violet';
   /** One short line in the overview. */
   Status?: ComponentType<AreaProps>;
   /** The page; an area without one only exists on "Heute". */
@@ -43,13 +48,22 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 const next = ({ data, moment }: AreaProps) => nextUp(day(data), data?.training.status === 'ok' ? data.training.data : null, moment);
 
+/** When to leave comes first; whatever is next in the day then steps back to a quiet card. */
 function NextToday(props: AreaProps) {
-  const { data } = props;
+  const { data, now } = props;
+  const { timeZone } = useSettings();
+  const { block, store } = useTrips();
+  const soon = block?.status === 'ok' ? upcoming(block.data, now, timeZone).filter((u) => worthAsking(u, now)) : [];
+  const routeOf = useRoutes(soon, store, now);
+  const leaving = soon.filter((u) => showOnToday(u, routeOf(u), now));
   const up = next(props);
   return (
     <>
       {data?.school.status === 'error' && <StateCard title="Schule" message={data.school.message} error />}
-      {up && <NextCard up={up} />}
+      {leaving.map((u, i) => (
+        <LeaveCard key={u.trip.id} up={u} route={routeOf(u)!} now={now} timeZone={timeZone} quiet={i > 0} />
+      ))}
+      {up && <NextCard up={up} quiet={leaving.length > 0} />}
     </>
   );
 }
@@ -92,6 +106,14 @@ function TasksStatus({ source }: AreaProps) {
   if (block?.status !== 'ok') return null;
   const open = block.data.filter((t) => !t.done).length;
   return <>{open ? `${open} offen` : 'Alles erledigt'}</>;
+}
+
+function TripsStatus({ now }: AreaProps) {
+  const { timeZone } = useSettings();
+  const { block } = useTrips();
+  if (block?.status !== 'ok') return null;
+  const [first] = upcoming(block.data, now, timeZone);
+  return <>{first ? `${first.trip.title}, ${dayWord(first.arrival, now, timeZone)} um ${formatTime(first.arrival, timeZone)}` : 'Noch kein Ziel eingetragen'}</>;
 }
 
 function LoansStatus() {
@@ -142,6 +164,15 @@ export const AREAS: Area[] = [
     title: 'Tag abschließen',
     Today: ({ data, source, now, moment }) =>
       moment.phase === 'evening' ? <CloseDayCard store={source.tasks} notes={source.notes} day={today(now)} training={trainingDone(data)} /> : null,
+  },
+  {
+    id: 'wann-los', // its card on "Heute" is part of NextToday
+    title: 'Wann los',
+    icon: icon('M5 16v-4l2-5h10l2 5v4M3.5 16h17M7 19v-3M17 19v-3M5 12h14'),
+    color: 'teal',
+    Status: TripsStatus,
+    Page: ({ path }) => <TripsPage path={path} />,
+    ownFrame: true,
   },
   {
     id: 'schule',

@@ -9,6 +9,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.20.0',
+    date: '2026-12-23',
+    title: 'Wann los',
+    notes: [
+      'Neu unter Alltag: Trag ein, wohin du mit dem Auto fährst und wann du da sein willst. Daily sagt dir, wann du los musst.',
+      'Die Fahrzeit kommt von Google Maps und rechnet den Verkehr mit ein, dazu dein Puffer.',
+      '„Heute“ zeigt die Abfahrt ab 2 Stunden vorher. „Navigation starten“ öffnet Google Maps.',
+    ],
+  },
+  {
     version: '0.19.0',
     date: '2026-12-23',
     title: 'Alltag statt nur Depot, im neuen Look',

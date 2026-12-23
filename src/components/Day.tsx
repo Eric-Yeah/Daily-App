@@ -42,9 +42,9 @@ export function ExamCard({ exams }: { exams: UpcomingExam[] }) {
 }
 
 /** Blue card on top of "Heute": the one thing that comes next. */
-export function NextCard({ up }: { up: NextUp }) {
+export function NextCard({ up, quiet }: { up: NextUp; quiet?: boolean }) {
   return (
-    <a class="hero" href={up.kind === 'training' ? '#/alltag/training' : '#/alltag/schule'}>
+    <a class={`hero${quiet ? ' hero--quiet' : ''}`} href={up.kind === 'training' ? '#/alltag/training' : '#/alltag/schule'}>
       <span class="hero__when">{up.when}</span>
       <h2>{up.title}</h2>
       <span class="hero__sub">{up.sub}</span>

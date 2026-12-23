@@ -236,6 +236,22 @@ Unter *Alltag → Verliehen und geschuldet* hältst du fest, was du verliehen od
 
 **Nicht an die KI, nicht vorgelesen:** Die Tabelle `daily.loans` hat dieselbe Row Level Security wie die Aufgaben. Zusätzlich hat die Server-Rolle der Edge Functions (`service_role`) dort keine Rechte, KI und Briefings kommen also nicht an die Daten. Die Karte lädt sie getrennt von den Daten, aus denen der Vorlesetext entsteht; `src/data/loansPrivacy.test.ts` prüft das. Führst du `0001_daily_core.sql` noch einmal aus, danach auch `0016_loans.sql` wiederholen, weil 0001 der Server-Rolle Rechte auf alle Tabellen gibt.
 
+## Wann los (ab 0.20)
+
+Unter *Alltag → Wann los* trägst du Ziele ein: Name, Start, Ziel, „da sein um“, Puffer und entweder Wochentage oder ein einzelnes Datum. Daily rechnet daraus mit der Fahrzeit von Google Maps (mit Verkehr) aus, wann du los musst. „Heute“ zeigt das ab 2 Stunden vor der Abfahrt bis zur Ankunftszeit und fragt dann alle 5 Minuten neu, solange die App offen ist. *Navigation starten* öffnet Google Maps, das kostet nichts und braucht keinen Schlüssel.
+
+**Einmalig einrichten (du klickst):**
+
+1. Supabase → *SQL Editor* → *+ New query* → Inhalt von [`supabase/migrations/0017_trips.sql`](supabase/migrations/0017_trips.sql) einfügen → *Run*.
+2. [Google Cloud Console](https://console.cloud.google.com/) → dein Projekt → oben nach **Routes API** suchen → *Aktivieren*.
+3. *APIs & Dienste* → *Anmeldedaten* → *Anmeldedaten erstellen* → *API-Schlüssel*. Bei *API-Einschränkungen* nur **Routes API** auswählen und speichern. Nimm einen eigenen Schlüssel, nicht den vom Vorlesen.
+4. Supabase → *Edge Functions* → *Secrets* → Name `DAILY_GOOGLE_ROUTES_API_KEY`, als Wert den Schlüssel → *Save*.
+5. Function veröffentlichen: `npx supabase functions deploy daily-route --project-ref mhyunfeirajnmbrpdojm --no-verify-jwt --use-api`
+
+**Kosten:** Fahrzeiten mit Verkehr sind bei Google 5.000 Mal im Monat kostenlos. `daily-route` zählt jede Anfrage in `daily.ai_usage` (Modell `google-routes`) und stoppt bei 4.000. Zusätzlich kannst du in der Google Cloud Console bei der Routes API unter *Kontingente* ein Tageslimit setzen.
+
+**Privat:** Die Adressen liegen nur in `daily.trips` (Row Level Security, keine Rechte für `service_role`). An Google gehen Start, Ziel und Uhrzeit, sie werden weder gespeichert noch protokolliert. KI und Vorlesen bekommen nichts davon (`src/data/tripsPrivacy.test.ts`). Google verbietet, Fahrzeiten zu speichern oder vorzulesen, deshalb liegen sie nur kurz im Arbeitsspeicher. Führst du `0001_daily_core.sql` noch einmal aus, danach auch `0017_trips.sql` wiederholen.
+
 ## Sicherheit und Datenschutz
 
 - **Repository und Seite sind öffentlich.** Im Code stehen nie Geheimnisse oder persönliche Daten (Namen, E-Mail-Adressen, Schule, Depotwerte). Alles Private liegt ab M2 in Supabase hinter Login und Row Level Security. `npm run check:public` prüft das vor jedem Deploy.

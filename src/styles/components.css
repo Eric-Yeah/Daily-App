@@ -2133,6 +2133,103 @@ a.hero:hover {
   font-weight: 650;
 }
 
+/* Next to another blue card: same content, calmer */
+.hero--quiet,
+a.hero--quiet:hover {
+  background: var(--fill);
+  color: var(--text);
+}
+.hero--quiet .hero__when,
+.hero--quiet .hero__sub {
+  color: var(--muted);
+}
+.hero--quiet h2 {
+  margin-top: 8px;
+  font-size: 23px;
+  line-height: 28px;
+}
+.hero + .hero {
+  margin-top: -16px;
+}
+.hero__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+.hero__button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--radius-control);
+  background: var(--on-primary);
+  color: var(--primary);
+  font-size: 16px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.hero__button:hover {
+  color: var(--primary);
+}
+/* Google's rules for its name: regular weight, 12 to 16 px, white here, one line */
+.gmaps {
+  font-family: Roboto, Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  color: #fff;
+  white-space: nowrap;
+}
+
+/* ---------- Wann los ---------- */
+.trip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 18px 6px;
+  border-radius: var(--radius-tile);
+  background: var(--fill);
+}
+.trip__leave {
+  font-size: 21px;
+  line-height: 27px;
+  font-weight: 750;
+}
+.trip__drive {
+  font-size: 15px;
+  color: var(--text-soft);
+}
+.trip .hero__foot {
+  margin-top: 4px;
+  min-height: 44px;
+}
+/* Small text links with a finger-sized tap area */
+.trip .link-strong,
+.link-strong--tap {
+  padding: 14px 0;
+  margin: -14px 0;
+}
+.weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.weekdays button {
+  height: 48px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--fill);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.weekdays button[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
 /* ---------- Alltag ---------- */
 .areas {
   gap: 0;
