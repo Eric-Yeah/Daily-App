@@ -4,7 +4,7 @@ import { headlineDrivers, importantItems, PUSH_TEXT, rankNews, type NewsInput } 
 import { gdeltQuery, matchTopics, topicIndex, topTopics } from './newsTopics.ts';
 import { canonicalUrl, parseFeed, parseGdelt, plainText } from './rss.ts';
 import { liveBlogActive, liveCandidates, parseLive } from './liveblog.ts';
-import { classifyArticle, detailSystem, detailUser, extractArticle, isFetchableUrl, MAX_ARTICLE_CHARS, parseConclusion, parseDetail } from './article.ts';
+import { classifyArticle, detailSystem, detailUser, extractArticle, isFetchableUrl, MAX_ARTICLE_CHARS, parseConclusion, parseDetail, readLimited } from './article.ts';
 import { indexMoves, isLong, parsePlan, parseWrap, sectionSources } from './wrap.ts';
 import { isNoise } from './newsNoise.ts';
 import { pickForSummary } from './summaryPick.ts';
@@ -307,8 +307,16 @@ describe('Artikel für die ausführliche Zusammenfassung', () => {
   });
   it('ruft nur öffentliche https-Seiten ab', () => {
     expect(isFetchableUrl('https://www.tagesschau.de/wirtschaft/a.html')).toBe(true);
-    for (const bad of ['http://www.tagesschau.de/a', 'https://127.0.0.1/a', 'https://[::1]/a', 'https://localhost/a', 'https://intern.internal/a', 'https://example.com:8443/a', 'ftp://example.com/a', 'kein link'])
+    for (const bad of ['http://www.tagesschau.de/a', 'https://127.0.0.1/a', 'https://[::1]/a', 'https://localhost/a', 'https://intern.internal/a', 'https://example.com:8443/a', 'ftp://example.com/a', 'kein link', 'https://localhost./a', 'https://intern.internal./a', 'https://127.0.0.1./a'])
       expect(isFetchableUrl(bad)).toBe(false);
+  });
+  it('liest eine Seite nur bis zur Obergrenze', async () => {
+    expect(await readLimited(new Response('Märkte'), 1000)).toBe('Märkte');
+    expect(await readLimited(new Response('a'.repeat(5000)), 1000)).toBe('a'.repeat(1000));
+    let pulled = 0;
+    const endless = new ReadableStream<Uint8Array>({ pull: (c) => void (pulled++, c.enqueue(new Uint8Array(500).fill(97))) });
+    expect((await readLimited(new Response(endless), 2000)).length).toBe(2000);
+    expect(pulled).toBeLessThan(10);
   });
   it('der Prompt nennt 1 bis 2 Minuten, die Regeln und trennt den Artikel als Daten ab', () => {
     expect(detailSystem('Regeln (immer einhalten): …')).toMatch(/höchstens 300 Wörter/);

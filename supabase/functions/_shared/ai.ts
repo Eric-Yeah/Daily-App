@@ -22,11 +22,15 @@ export function costUsd(inputTokens: number, outputTokens: number): number {
   return (inputTokens * PRICE_IN + outputTokens * PRICE_OUT) / 1_000_000;
 }
 
-/** Spent this calendar month (Berlin) in USD. */
+/** Spent this calendar month (Berlin) in USD. Without the counter there is no limit, so a failed read counts as "budget used up". */
 export async function spentThisMonth(db: SupabaseClient): Promise<number> {
   const now = new Date();
   const first = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit' }).format(now) + '-01';
-  const { data } = await db.from('ai_usage').select('cost_usd').gte('day', first);
+  const { data, error } = await db.from('ai_usage').select('cost_usd').gte('day', first);
+  if (error) {
+    console.error('ai_usage read failed', error.message);
+    return Number.POSITIVE_INFINITY;
+  }
   return (data ?? []).reduce((s: number, r: { cost_usd: number | string }) => s + Number(r.cost_usd), 0);
 }
 

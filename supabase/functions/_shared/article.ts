@@ -26,12 +26,29 @@ export function isFetchableUrl(raw: string): boolean {
   try {
     const u = new URL(raw);
     if (u.protocol !== 'https:' || u.port) return false;
-    const h = u.hostname.toLowerCase();
+    const h = u.hostname.toLowerCase().replace(/\.+$/, ''); // "localhost." is the same host as "localhost"
     if (h.includes(':') || /^[\d.]+$/.test(h)) return false; // IPv6 / IPv4 literal
     return h.includes('.') && !/(^|\.)(localhost|local|internal|lan|home|test|invalid)$/.test(h);
   } catch {
     return false;
   }
+}
+
+/** Reads a response body as text, at most `maxBytes`: a huge page must not fill the memory of the function. */
+export async function readLimited(res: Response, maxBytes: number): Promise<string> {
+  if (!res.body) return '';
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  let left = maxBytes;
+  while (left > 0) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    text += decoder.decode(value.subarray(0, left), { stream: true });
+    left -= value.length;
+  }
+  await reader.cancel();
+  return text;
 }
 
 function notFree(v: unknown): boolean {

@@ -11,12 +11,13 @@
 // Deploy: npx supabase functions deploy daily-news-detail --no-verify-jwt --use-api --project-ref <ref>
 import { admin, CORS, json, ownerFromRequest, ownerSettings } from '../_shared/admin.ts';
 import { askJson, MODEL, RULES } from '../_shared/ai.ts';
-import { classifyArticle, DETAIL_SCHEMA, detailSystem, detailUser, extractArticle, isFetchableUrl, parseConclusion, parseDetail } from '../_shared/article.ts';
+import { classifyArticle, DETAIL_SCHEMA, detailSystem, detailUser, extractArticle, isFetchableUrl, parseConclusion, parseDetail, readLimited } from '../_shared/article.ts';
 import { matchTopics, topicIndex } from '../_shared/newsTopics.ts';
 
 const UA = 'DailyApp/1.0 (+https://eric-yeah.github.io/Daily-App/)';
 
 const MAX_REDIRECTS = 5;
+const MAX_PAGE_BYTES = 3_000_000;
 
 async function fetchPage(url: string): Promise<string | null> {
   try {
@@ -39,8 +40,7 @@ async function fetchPage(url: string): Promise<string | null> {
     }
     if (!res || !res.ok) return null;
     if (!/html/i.test(res.headers.get('content-type') ?? '')) return null;
-    const text = await res.text();
-    return text.length > 3_000_000 ? text.slice(0, 3_000_000) : text;
+    return await readLimited(res, MAX_PAGE_BYTES);
   } catch {
     return null;
   }

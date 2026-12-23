@@ -9,6 +9,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.22.1',
+    date: '2026-12-23',
+    title: 'Sicherheit',
+    notes: [
+      'Eine Mitteilung öffnet nur noch Seiten von Daily.',
+      'Die Monatsgrenzen für KI und Vorlesen gelten auch dann, wenn der Zähler einmal nicht lesbar ist.',
+      'Bausteine der App auf den neuesten Stand gebracht.',
+    ],
+  },
+  {
     version: '0.22.0',
     date: '2026-12-23',
     title: 'Apple Kalender',

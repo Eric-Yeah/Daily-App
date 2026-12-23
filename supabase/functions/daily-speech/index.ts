@@ -18,7 +18,9 @@ Deno.serve(
     owner: (req) => ownerFromRequest(req, db),
     apiKey: () => Deno.env.get('DAILY_GOOGLE_TTS_API_KEY'),
     async charsThisMonth() {
-      const { data } = await db.from('ai_usage').select('input_tokens').eq('model', MODEL).gte('day', monthStart(new Date()));
+      // Without the counter there is no cap, so a failed read must stop here.
+      const { data, error } = await db.from('ai_usage').select('input_tokens').eq('model', MODEL).gte('day', monthStart(new Date()));
+      if (error) throw new Error(error.message);
       return (data ?? []).reduce((s: number, r: { input_tokens: number | string }) => s + Number(r.input_tokens), 0);
     },
     async addUsage(chars, family) {

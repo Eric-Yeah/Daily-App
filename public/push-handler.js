@@ -20,12 +20,20 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || './';
+  // Only pages of this app are opened, whatever the message says (other apps live on the same origin).
+  const scope = self.registration.scope;
+  let url = scope;
+  try {
+    const wanted = new URL((event.notification.data && event.notification.data.url) || './', scope).href;
+    if (wanted.startsWith(scope)) url = wanted;
+  } catch {
+    // not a link: open the start page
+  }
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const w of windows) {
-        if (w.url.includes('/Daily-App/') && 'focus' in w) {
+        if (w.url.startsWith(scope) && 'focus' in w) {
           if ('navigate' in w) await w.navigate(url).catch(() => {});
           return w.focus();
         }
