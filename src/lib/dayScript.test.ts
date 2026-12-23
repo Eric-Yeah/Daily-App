@@ -6,6 +6,7 @@ import { examsSoon, momentOf, schoolNow, schoolTomorrow, trainingNow } from './r
 const at = (time: string): ScriptContext => ({ now: new Date(`2026-10-12T${time}:00+02:00`), timeZone: 'Europe/Berlin', name: 'Beispiel' });
 const moment = (time: string) => momentOf(at(time).now, 'Europe/Berlin');
 const school = {
+  holidays: [],
   today: { entries: [{ time: '07:45', title: 'Schule', sub: '6 Stunden, bis 13:00', tag: 'Schule' }], end: '13:00' },
   tomorrow: { entries: [{ time: '08:30', title: 'Schule', sub: '4 Stunden, bis 12:00', tag: 'Schule' }], end: '12:00' },
   exams: [

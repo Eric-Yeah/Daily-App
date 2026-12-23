@@ -27,6 +27,21 @@ export function driveText(d: Drive): string {
   return [formatDuration(d.durationSec / 60), `${formatNumber(km, km < 10 ? 1 : 0)} km`, late ? `${late} Min. länger als sonst` : ''].filter(Boolean).join(', ');
 }
 
+/** "17:00 bis 17:30 Uhr" */
+export const timeText = (t: Pick<Upcoming['trip'], 'arriveAt' | 'until'>): string => (t.until ? `${t.arriveAt} bis ${t.until} Uhr` : `${t.arriveAt} Uhr`);
+
+/** Card on "Heute" for a routine without a drive. */
+export function RoutineCard({ up, now, quiet }: { up: Upcoming; now: Date; quiet: boolean }) {
+  const wait = Math.ceil((up.arrival.getTime() - now.getTime()) / 60000);
+  return (
+    <a class={`hero${quiet ? ' hero--quiet' : ''}`} href="#/alltag/wann-los">
+      <span class="hero__when">In {formatDuration(wait)}</span>
+      <h2>{up.trip.title}</h2>
+      <span class="hero__sub">{timeText(up.trip)}</span>
+    </a>
+  );
+}
+
 /** Card on "Heute": when to leave. `quiet` for every card after the first. */
 export function LeaveCard({ up, route, now, timeZone, quiet }: { up: Upcoming; route: RouteResult; now: Date; timeZone: string; quiet: boolean }) {
   const { trip, arrival } = up;

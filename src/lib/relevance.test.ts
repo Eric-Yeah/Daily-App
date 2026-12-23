@@ -10,7 +10,7 @@ const at = (hhmm: string): Moment => {
 const lessons = { time: '07:45', title: 'Schule', sub: '6 Stunden, bis 13:00', tag: 'Schule' };
 const change = { time: '09:40', title: 'Entfall: Kunst', sub: 'laut Vertretungsplan', tag: 'Vertretung' };
 const free = { entries: [], end: null };
-const school: SchoolData = { today: { entries: [lessons, change], end: '13:00' }, tomorrow: { entries: [lessons], end: '13:00' }, exams: [] };
+const school: SchoolData = { holidays: [], today: { entries: [lessons, change], end: '13:00' }, tomorrow: { entries: [lessons], end: '13:00' }, exams: [] };
 const training = { dayTitle: 'Pull-Tag', weekLabel: 'Woche 3', plannedTime: '16:30', last: { name: 'Legs', day: 'Freitag' } } as Training;
 
 describe('nextUp', () => {
@@ -25,9 +25,9 @@ describe('nextUp', () => {
     expect(nextUp(school, training, at('18:10'))).toMatchObject({ kind: 'tomorrow', when: 'Morgen', title: 'Schule um 07:45' });
   });
   it('handles a change without a clock time and a day without anything', () => {
-    const only: SchoolData = { today: { entries: [{ ...change, time: '1. Std.' }], end: null }, tomorrow: free, exams: [] };
+    const only: SchoolData = { holidays: [], today: { entries: [{ ...change, time: '1. Std.' }], end: null }, tomorrow: free, exams: [] };
     expect(nextUp(only, null, at('07:30'))).toMatchObject({ when: 'Heute', title: 'Entfall: Kunst' });
-    expect(nextUp({ today: free, tomorrow: free, exams: [] }, training, at('10:00'))).toBeNull();
+    expect(nextUp({ holidays: [], today: free, tomorrow: free, exams: [] }, training, at('10:00'))).toBeNull();
     expect(nextUp(null, null, at('10:00'))).toBeNull();
   });
 });

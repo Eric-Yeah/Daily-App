@@ -1,5 +1,6 @@
 // Real everyday data, read with the owner's login (RLS): training and school from the Study App tables.
 // Finance data is in live.ts and market.ts and must never be imported here (see lib/privacy.test.ts).
+import { loadHolidays } from '../lib/holidays';
 import { getSettings } from '../lib/settings';
 import { schoolDay, upcomingExams, type Exam } from '../lib/studyday';
 import { supabase } from '../lib/supabase';
@@ -23,7 +24,8 @@ async function training(now: Date): Promise<Block<Training>> {
 
 async function school(now: Date): Promise<Block<SchoolData>> {
   const today = todayIso(now);
-  const [snap, ex] = await Promise.all([
+  const [free, snap, ex] = await Promise.all([
+    loadHolidays(today),
     supabase().from('lanis_snapshots').select('kind,data'),
     supabase().from('exams').select('title,date,subjects(name)').gte('date', today).lte('date', addDays(today, EXAM_DAYS)),
   ]);
@@ -36,8 +38,9 @@ async function school(now: Date): Promise<Block<SchoolData>> {
     return { title: e.title as string, date: e.date as string, subject: name ?? null };
   });
   return ok({
-    today: schoolDay(timetable, subs, today),
-    tomorrow: schoolDay(timetable, subs, addDays(today, 1)),
+    holidays: free,
+    today: schoolDay(timetable, subs, today, free ?? []),
+    tomorrow: schoolDay(timetable, subs, addDays(today, 1), free ?? []),
     exams: upcomingExams(exams, today, EXAM_DAYS),
   });
 }

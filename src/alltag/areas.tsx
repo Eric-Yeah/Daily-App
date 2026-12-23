@@ -3,12 +3,13 @@ import { InlineState, SkeletonCard, StateCard } from '../components/Block';
 import { CloseDayCard, TaskCard, TrainingCard, useTasks } from '../components/Content';
 import { DayCard, ExamCard, NextCard } from '../components/Day';
 import { LoanCard } from '../components/Loans';
-import { LeaveCard } from '../components/Trips';
+import { LeaveCard, RoutineCard } from '../components/Trips';
 import { isOverdue, useLoans } from '../data/loans';
 import { today } from '../data/personal';
-import { showOnToday, upcoming, useRoutes, useTrips, worthAsking } from '../data/trips';
+import { hasDrive, showOnToday, upcoming, useRoutes, useTrips, worthAsking } from '../data/trips';
 import { empty, type DayData, type DaySource } from '../data/types';
 import { now as appNow } from '../lib/clock';
+import { holidayOn } from '../lib/holidays';
 import { examsSoon, nextUp, trainingNow, type Moment } from '../lib/relevance';
 import { formatTime } from '../lib/format';
 import { useSettings } from '../lib/settings';
@@ -53,16 +54,20 @@ function NextToday(props: AreaProps) {
   const { data, now } = props;
   const { timeZone } = useSettings();
   const { block, store } = useTrips();
-  const soon = block?.status === 'ok' ? upcoming(block.data, now, timeZone).filter((u) => worthAsking(u, now)) : [];
-  const routeOf = useRoutes(soon, store, now);
+  const soon = block?.status === 'ok' ? upcoming(block.data, now, timeZone, day(data)?.holidays ?? []).filter((u) => worthAsking(u, now)) : [];
+  const routeOf = useRoutes(soon.filter((u) => hasDrive(u.trip)), store, now);
   const leaving = soon.filter((u) => showOnToday(u, routeOf(u), now));
   const up = next(props);
   return (
     <>
       {data?.school.status === 'error' && <StateCard title="Schule" message={data.school.message} error />}
-      {leaving.map((u, i) => (
-        <LeaveCard key={u.trip.id} up={u} route={routeOf(u)!} now={now} timeZone={timeZone} quiet={i > 0} />
-      ))}
+      {leaving.map((u, i) =>
+        hasDrive(u.trip) ? (
+          <LeaveCard key={u.trip.id} up={u} route={routeOf(u)!} now={now} timeZone={timeZone} quiet={i > 0} />
+        ) : (
+          <RoutineCard key={u.trip.id} up={u} now={now} quiet={i > 0} />
+        ),
+      )}
       {up && <NextCard up={up} quiet={leaving.length > 0} />}
     </>
   );
@@ -85,9 +90,10 @@ function SchoolPage({ data }: AreaProps) {
   if (!data) return <SkeletonCard height={200} />;
   if (data.school.status !== 'ok') return <StateCard message={data.school.message} error={data.school.status === 'error'} />;
   const s = data.school.data;
+  const free = holidayOn(s.holidays ?? [], today(appNow())) !== null; // nothing about lessons during the holidays
   return (
     <>
-      {s.today.entries.length > 0 ? <DayCard title="Heute" entries={s.today.entries} /> : <StateCard title="Heute" message="Kein Unterricht im Stundenplan." />}
+      {s.today.entries.length > 0 ? <DayCard title="Heute" entries={s.today.entries} /> : !free && <StateCard title="Heute" message="Kein Unterricht im Stundenplan." />}
       {s.tomorrow.entries.length > 0 && <DayCard title="Morgen" entries={s.tomorrow.entries} />}
       <ExamCard exams={s.exams} />
     </>
@@ -108,12 +114,12 @@ function TasksStatus({ source }: AreaProps) {
   return <>{open ? `${open} offen` : 'Alles erledigt'}</>;
 }
 
-function TripsStatus({ now }: AreaProps) {
+function TripsStatus({ now, data }: AreaProps) {
   const { timeZone } = useSettings();
   const { block } = useTrips();
   if (block?.status !== 'ok') return null;
-  const [first] = upcoming(block.data, now, timeZone);
-  return <>{first ? `${first.trip.title}, ${dayWord(first.arrival, now, timeZone)} um ${formatTime(first.arrival, timeZone)}` : 'Noch kein Ziel eingetragen'}</>;
+  const [first] = upcoming(block.data, now, timeZone, day(data)?.holidays ?? []);
+  return <>{first ? `${first.trip.title}, ${dayWord(first.arrival, now, timeZone)} um ${formatTime(first.arrival, timeZone)}` : 'Noch keine Routine eingetragen'}</>;
 }
 
 function LoansStatus() {

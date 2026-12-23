@@ -9,6 +9,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.21.0',
+    date: '2026-12-23',
+    title: 'Routinen und Ferien',
+    notes: [
+      'Unter Alltag → Wann los kannst du feste Termine auch ohne Fahrt eintragen, mit Ende, wenn du willst.',
+      '„Gehört zur Schule“: Solche Termine pausieren in den Ferien von selbst.',
+      'In den Ferien zeigt Daily keinen Unterricht mehr an.',
+      'Die Study App berücksichtigt deine Routinen beim Planen, ohne deine Adressen zu lesen.',
+    ],
+  },
+  {
     version: '0.20.1',
     date: '2026-12-23',
     title: 'Öffnet ohne Face ID',

@@ -79,6 +79,7 @@ export function createMockDay(): DaySource {
       return {
         weather: ok({ tempC: 14, text: 'bewölkt' }),
         school: ok({
+          holidays: [],
           today: school(weekday <= 5),
           tomorrow: school(weekday <= 4 || weekday === 7),
           exams: [

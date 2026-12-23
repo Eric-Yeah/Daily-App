@@ -3,7 +3,7 @@ import { delayMin, leaveTime, mapsUrl, maxAge, nextArrival, parseTrip, readRoute
 
 const TZ = 'Europe/Berlin';
 const at = (iso: string) => new Date(iso);
-const trip: Trip = { id: 'a', title: 'Beispiel', origin: 'Beispielstraße 1', destination: 'Musterweg 2 & 3', arriveAt: '07:45', weekdays: [1, 2, 3, 4, 5], date: null, bufferMin: 10 };
+const trip: Trip = { id: 'a', title: 'Beispiel', origin: 'Beispielstraße 1', destination: 'Musterweg 2 & 3', arriveAt: '07:45', until: null, weekdays: [1, 2, 3, 4, 5], date: null, bufferMin: 10, schoolOnly: false };
 const drive = (min: number, normal = min): Drive => ({ durationSec: min * 60, staticSec: normal * 60, meters: 1000, approx: false });
 const okay = (min: number) => ({ status: 'ok' as const, ...drive(min) });
 
@@ -24,6 +24,26 @@ describe('nextArrival', () => {
     expect(nextArrival(once, at('2026-10-12T10:00:00Z'), TZ)).toEqual(at('2026-10-20T05:45:00Z'));
     expect(nextArrival(once, at('2026-10-20T06:00:00Z'), TZ)).toBeNull();
     expect(upcoming([once], at('2026-10-21T06:00:00Z'), TZ)).toEqual([]);
+  });
+});
+
+describe('routines', () => {
+  const holidays = [{ from: '2026-12-23', to: '2027-01-12' }];
+  const school = { ...trip, schoolOnly: true };
+
+  it('that belong to school pause during the holidays, also over weeks', () => {
+    expect(nextArrival(school, at('2026-12-23T05:00:00Z'), TZ, holidays)).toEqual(at('2027-01-13T06:45:00Z'));
+    expect(nextArrival({ ...school, schoolOnly: false }, at('2026-12-23T05:00:00Z'), TZ, holidays)).toEqual(at('2026-12-23T06:45:00Z'));
+  });
+  it('can be without a drive and show two hours before', () => {
+    const u = { trip: { ...trip, origin: '', destination: '' }, arrival: at('2026-10-12T15:00:00Z') };
+    expect(showOnToday(u, undefined, at('2026-10-12T12:59:00Z'))).toBe(false);
+    expect(showOnToday(u, undefined, at('2026-10-12T13:00:00Z'))).toBe(true);
+  });
+  it('the form drops addresses without a drive and checks the end', () => {
+    const input: TripInput = { title: 'Üben', origin: 'alt', destination: 'alt', drive: false, arriveAt: '17:00', until: '17:30', schoolOnly: true, kind: 'weekly', weekdays: [1], date: '', buffer: 'x' };
+    expect(parseTrip(input, '2026-10-12').draft).toMatchObject({ origin: '', destination: '', until: '17:30', bufferMin: 0, schoolOnly: true });
+    expect(parseTrip({ ...input, until: '17:00' }, '2026-10-12').errors).toHaveProperty('until');
   });
 });
 
@@ -67,7 +87,7 @@ describe('texts and links', () => {
 });
 
 describe('parseTrip', () => {
-  const input: TripInput = { title: ' Schule ', origin: 'Beispielstraße 1', destination: 'Musterweg 2', arriveAt: '07:45', kind: 'weekly', weekdays: [3, 1], date: '', buffer: '10' };
+  const input: TripInput = { title: ' Schule ', origin: 'Beispielstraße 1', destination: 'Musterweg 2', drive: true, arriveAt: '07:45', until: '', schoolOnly: false, kind: 'weekly', weekdays: [3, 1], date: '', buffer: '10' };
   it('returns a clean draft', () => {
     expect(parseTrip(input, '2026-10-12').draft).toMatchObject({ title: 'Schule', weekdays: [1, 3], date: null, bufferMin: 10 });
     expect(parseTrip({ ...input, kind: 'once', date: '2026-10-12' }, '2026-10-12').draft).toMatchObject({ weekdays: [], date: '2026-10-12' });

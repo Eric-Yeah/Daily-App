@@ -220,6 +220,7 @@ select status, return_message, start_time from cron.job_run_details order by sta
 
 - **Training:** Daily liest die Tageszusammenfassungen, die Overload schon an die Study App schickt (Einheiten, Minuten, Art). Daraus: heute trainiert oder nicht, diese und letzte Woche, Streak in Wochen, zuletzt, Wochenleiste. Den Trainingsplan teilt Overload nicht, deshalb steht dort kein „geplant 16:30“. Voraussetzung: In Overload ist „Study App verbinden“ eingerichtet.
 - **Schule:** aus der Study App der Stundenplan und die Vertretungen für heute und morgen (Stand: dein letzter Lanis-Abruf in der Study App) und Klausuren der nächsten 60 Tage. Unter „Heute“ stehen Klausuren ab 3 Tagen vorher.
+- **Ferien (ab 0.21):** Daily zeigt keine Ferienliste. Es liest die Schulferien für das in der Study App eingestellte Bundesland aus deren Tabelle `public.school_holidays` (Migration der Study App) und blendet damit Unterricht und Schul-Routinen aus. Ohne diese Tabelle läuft alles wie außerhalb der Ferien.
 - Daily liest diese Daten nur und ändert nichts an Overload oder der Study App.
 
 ## Heute und Alltag (ab 0.19)
@@ -227,6 +228,12 @@ select status, return_message, start_time from cron.job_run_details order by sta
 Jeder Bereich ist **ein Eintrag** in `src/alltag/areas.tsx`: Symbol mit Farbe, Seite unter *Alltag*, kurze Statuszeile und eine Karte für „Heute“, die selbst entscheidet, ob sie gerade wichtig ist. Ein neuer Bereich (zum Beispiel Packliste, Abos oder Abendcheck) ist ein weiterer Eintrag, „Heute“ und „Alltag“ ändern sich dafür nicht. Die Zeitregeln stehen in `src/lib/relevance.ts`.
 
 **Finanzen bleiben im Depot:** `src/lib/privacy.test.ts` folgt allen Importen von „Heute“, „Alltag“, „Mehr“ und dem Vorlesen und schlägt fehl, sobald dort Finanzdaten ankommen.
+
+## Routinen (ab 0.21)
+
+*Alltag → Wann los* nimmt feste Termine auf, mit Fahrt oder ohne, mit optionalem Ende. „Gehört zur Schule“ lässt wöchentliche Termine in den Ferien ausfallen. Die Planung der Study App liest Name und Zeiten (nie Adressen), damit sie darum herum planen kann.
+
+**Einmalig einrichten:** Supabase → *SQL Editor* → Inhalt von [`supabase/migrations/0018_routines.sql`](supabase/migrations/0018_routines.sql) → *Run*, **bevor** die neue Version veröffentlicht wird.
 
 ## Verliehen und geschuldet (ab 0.18)
 

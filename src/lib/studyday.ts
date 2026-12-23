@@ -1,6 +1,7 @@
 // School from the Study App: timetable and substitutions (last Lanis fetch there) and exams.
 // The Study App stores the parsed timetable and the substitution list as JSON in public.lanis_snapshots.
-import type { DayEntry, SchoolDay, UpcomingExam } from '../data/types';
+import type { DayEntry, Holiday, SchoolDay, UpcomingExam } from '../data/types';
+import { holidayOn } from './holidays';
 
 export interface TimetablePeriod {
   period: number;
@@ -57,8 +58,9 @@ const KIND_TEXT: Record<Substitution['kind'], string> = {
   other: 'Änderung',
 };
 
-/** Lessons (as one line) and substitutions of one day. */
-export function schoolDay(timetable: unknown, substitutions: unknown, day: string): SchoolDay {
+/** Lessons (as one line) and substitutions of one day. Nothing during the holidays. */
+export function schoolDay(timetable: unknown, substitutions: unknown, day: string, holidays: Holiday[] = []): SchoolDay {
+  if (holidayOn(holidays, day)) return { entries: [], end: null };
   const out: DayEntry[] = [];
   let end: string | null = null;
 

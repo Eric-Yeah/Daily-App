@@ -167,7 +167,14 @@ export interface UpcomingExam {
   inDays: number;
 }
 
+/** School holidays from the Study App. Never shown on their own, they only switch school things off. */
+export interface Holiday {
+  from: string; // YYYY-MM-DD, first day
+  to: string; // last day
+}
+
 export interface SchoolData {
+  holidays: Holiday[] | null; // running and coming ones; null if they could not be loaded
   today: SchoolDay;
   tomorrow: SchoolDay;
   exams: UpcomingExam[]; // soonest first

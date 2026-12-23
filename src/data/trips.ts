@@ -1,24 +1,29 @@
-// "Wann los": places to drive to and when to be there (table daily.trips, protected by RLS), plus the driving time from
-// Google Maps through the Edge Function "daily-route". Private on purpose: addresses and travel times never reach the
-// AI or the read-aloud text (Google also forbids reading them aloud); tripsPrivacy.test.ts guards this.
+// "Wann los": routines and places to drive to, with the time to be there (table daily.trips, protected by RLS), plus the
+// driving time from Google Maps through the Edge Function "daily-route". A routine can also be without a drive (empty
+// addresses). Private on purpose: addresses and travel times never reach the AI or the read-aloud text (Google also
+// forbids reading them aloud); tripsPrivacy.test.ts guards this. The Study App's planning reads name and times only
+// (column grant in migration 0018).
 // Travel times are kept in memory only, for a few minutes. Google does not allow storing them.
 import { useEffect, useState } from 'preact/hooks';
 import { currentSession } from '../lib/auth';
+import { holidayOn } from '../lib/holidays';
 import { useResync } from '../lib/resync';
 import { getSettings } from '../lib/settings';
 import { daily, supabase } from '../lib/supabase';
 import { fromZonedWallTime, isoDate, zonedParts } from '../lib/time';
-import { failed, ok, type Block } from './types';
+import { failed, ok, type Block, type Holiday } from './types';
 
 export interface Trip {
   id: string;
   title: string;
-  origin: string;
+  origin: string; // "" for a routine without a drive (then destination is "" too)
   destination: string;
   arriveAt: string; // "07:45"
+  until: string | null; // "09:00", optional end
   weekdays: number[]; // 1 = Monday; empty for a single day
   date: string | null; // "2026-10-12", set only for a single day
   bufferMin: number;
+  schoolOnly: boolean; // weekly ones pause during the school holidays
 }
 export type TripDraft = Omit<Trip, 'id'> & { id?: string };
 
@@ -38,18 +43,25 @@ export function weekdaysText(days: number[]): string {
   return d.map((n) => DAY_NAMES[n - 1]).join(', ');
 }
 
+export const hasDrive = (t: Pick<Trip, 'destination'>): boolean => t.destination !== '';
+
+/** Looks this far ahead for a weekly day; longer than the summer holidays. */
+const LOOK_DAYS = 70;
+
 /** The next time to be there, or null when a single trip is over. A trip counts until its arrival time. */
-export function nextArrival(t: Pick<Trip, 'arriveAt' | 'weekdays' | 'date'>, now: Date, timeZone: string): Date | null {
+export function nextArrival(t: Pick<Trip, 'arriveAt' | 'weekdays' | 'date' | 'schoolOnly'>, now: Date, timeZone: string, holidays: Holiday[] = []): Date | null {
   const at = (iso: string) => fromZonedWallTime(`${iso}T${t.arriveAt}`, timeZone);
   if (t.date) {
     const d = at(t.date);
     return d && d > now ? d : null;
   }
   const noon = Date.parse(`${isoDate(zonedParts(now, timeZone))}T12:00:00Z`);
-  for (let i = 0; i <= 7; i++) {
+  for (let i = 0; i <= LOOK_DAYS; i++) {
     const day = new Date(noon + i * DAY);
     if (!t.weekdays.includes(((day.getUTCDay() + 6) % 7) + 1)) continue;
-    const d = at(day.toISOString().slice(0, 10));
+    const iso = day.toISOString().slice(0, 10);
+    if (t.schoolOnly && holidayOn(holidays, iso)) continue;
+    const d = at(iso);
     if (d && d > now) return d;
   }
   return null;
@@ -61,9 +73,9 @@ export interface Upcoming {
 }
 
 /** Trips with a next time, the soonest first. */
-export function upcoming(trips: Trip[], now: Date, timeZone: string): Upcoming[] {
+export function upcoming(trips: Trip[], now: Date, timeZone: string, holidays: Holiday[] = []): Upcoming[] {
   return trips
-    .map((trip) => ({ trip, arrival: nextArrival(trip, now, timeZone) }))
+    .map((trip) => ({ trip, arrival: nextArrival(trip, now, timeZone, holidays) }))
     .filter((u): u is Upcoming => u.arrival !== null)
     .sort((a, b) => a.arrival.getTime() - b.arrival.getTime());
 }
@@ -95,6 +107,7 @@ const LOOK_AHEAD_MS = 8 * HOUR;
 export const worthAsking = (u: Upcoming, now: Date): boolean => u.arrival.getTime() - now.getTime() <= LOOK_AHEAD_MS;
 
 export function showOnToday(u: Upcoming, r: RouteResult | undefined, now: Date): boolean {
+  if (!hasDrive(u.trip)) return u.arrival.getTime() - now.getTime() <= SHOW_BEFORE_MS;
   if (!r || r.status === 'no_key') return false;
   if (r.status === 'ok') return leaveTime(u, r).getTime() - now.getTime() <= SHOW_BEFORE_MS;
   return u.arrival.getTime() - now.getTime() <= SHOW_BEFORE_MS + HOUR;
@@ -117,33 +130,47 @@ export interface TripInput {
   title: string;
   origin: string;
   destination: string;
+  drive: boolean;
   arriveAt: string;
+  until: string; // "" without an end
+  schoolOnly: boolean;
   kind: 'weekly' | 'once';
   weekdays: number[];
   date: string;
   buffer: string;
 }
-export type TripErrors = Partial<Record<'title' | 'origin' | 'destination' | 'arriveAt' | 'weekdays' | 'date' | 'buffer' | 'form', string>>;
+export type TripErrors = Partial<Record<'title' | 'origin' | 'destination' | 'arriveAt' | 'until' | 'weekdays' | 'date' | 'buffer' | 'form', string>>;
 
 /** Checks the form (same limits as the database). `today` is the current day, "2026-10-12". */
 export function parseTrip(input: TripInput, today: string): { draft: TripDraft; errors: null } | { draft: null; errors: TripErrors } {
   const errors: TripErrors = {};
   const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
-  const [title, origin, destination] = [input.title, input.origin, input.destination].map(clean);
+  const [title, origin, destination] = [input.title, input.drive ? input.origin : '', input.drive ? input.destination : ''].map(clean);
   const place = (s: string) => s.length >= 3 && s.length <= 200;
   if (!title || title.length > 60) errors.title = 'Bitte einen Namen eintragen, z. B. Schule.';
-  if (!place(origin)) errors.origin = 'Bitte eine Adresse eintragen.';
-  if (!place(destination)) errors.destination = 'Bitte eine Adresse eintragen.';
+  if (input.drive && !place(origin)) errors.origin = 'Bitte eine Adresse eintragen.';
+  if (input.drive && !place(destination)) errors.destination = 'Bitte eine Adresse eintragen.';
   if (!/^\d{2}:\d{2}$/.test(input.arriveAt)) errors.arriveAt = 'Bitte eine Uhrzeit wählen.';
+  if (input.until && !(input.until > input.arriveAt)) errors.until = 'Das Ende muss nach dem Beginn liegen.';
   if (input.kind === 'weekly' && !input.weekdays.length) errors.weekdays = 'Bitte mindestens einen Tag wählen.';
   if (input.kind === 'once' && !/^\d{4}-\d{2}-\d{2}$/.test(input.date)) errors.date = 'Bitte ein Datum wählen.';
   else if (input.kind === 'once' && input.date < today) errors.date = 'Liegt in der Vergangenheit.';
-  const bufferMin = /^\d{1,3}$/.test(input.buffer.trim()) ? Number(input.buffer) : NaN;
+  const bufferMin = !input.drive ? 0 : /^\d{1,3}$/.test(input.buffer.trim()) ? Number(input.buffer) : NaN;
   if (!(bufferMin <= 120)) errors.buffer = 'Bitte 0 bis 120 Minuten eintragen.';
   if (Object.keys(errors).length) return { draft: null, errors };
   const weekly = input.kind === 'weekly';
   return {
-    draft: { title, origin, destination, arriveAt: input.arriveAt, weekdays: weekly ? [...input.weekdays].sort() : [], date: weekly ? null : input.date, bufferMin },
+    draft: {
+      title,
+      origin,
+      destination,
+      arriveAt: input.arriveAt,
+      until: input.until || null,
+      weekdays: weekly ? [...input.weekdays].sort() : [],
+      date: weekly ? null : input.date,
+      bufferMin,
+      schoolOnly: weekly && input.schoolOnly,
+    },
     errors: null,
   };
 }
@@ -169,9 +196,11 @@ interface Row {
   weekdays: number[];
   trip_date: string | null;
   buffer_min: number;
+  end_at: string | null;
+  school_only: boolean;
 }
 
-const COLUMNS = 'id,title,origin,destination,arrive_at,weekdays,trip_date,buffer_min';
+const COLUMNS = 'id,title,origin,destination,arrive_at,weekdays,trip_date,buffer_min,end_at,school_only';
 const SAVE_ERROR = 'Speichern gerade nicht möglich. Versuch es gleich nochmal.';
 
 /** Whatever the function answered, as a result; anything unexpected is an error. */
@@ -193,11 +222,11 @@ function createSupabaseTrips(): TripStore {
   return {
     async load() {
       const { data, error } = await table().select(COLUMNS).order('created_at');
-      if (error) return failed('Deine Ziele sind gerade nicht verfügbar.');
-      return ok((data as Row[]).map((r) => ({ id: r.id, title: r.title, origin: r.origin, destination: r.destination, arriveAt: r.arrive_at.slice(0, 5), weekdays: r.weekdays, date: r.trip_date, bufferMin: r.buffer_min })));
+      if (error) return failed('Deine Routinen sind gerade nicht verfügbar.');
+      return ok((data as Row[]).map((r) => ({ id: r.id, title: r.title, origin: r.origin, destination: r.destination, arriveAt: r.arrive_at.slice(0, 5), weekdays: r.weekdays, date: r.trip_date, bufferMin: r.buffer_min, until: r.end_at?.slice(0, 5) ?? null, schoolOnly: r.school_only })));
     },
-    async save({ id, title, origin, destination, arriveAt, weekdays, date, bufferMin }) {
-      const row = { title, origin, destination, arrive_at: arriveAt, weekdays, trip_date: date, buffer_min: bufferMin };
+    async save({ id, title, origin, destination, arriveAt, until, weekdays, date, bufferMin, schoolOnly }) {
+      const row = { title, origin, destination, arrive_at: arriveAt, end_at: until, weekdays, trip_date: date, buffer_min: bufferMin, school_only: schoolOnly };
       const { error } = id ? await table().update(row).eq('id', id) : await table().insert(row);
       return finish(error);
     },
@@ -244,8 +273,9 @@ export function createMemoryTrips(initial: Trip[] = []): TripStore {
 
 /** Invented examples for "Beispieldaten anzeigen" without login. */
 const mockTrips = (): Trip[] => [
-  { id: 't1', title: 'Schule', origin: 'Beispielstraße 1, Musterstadt', destination: 'Musterweg 2, Musterstadt', arriveAt: '07:45', weekdays: [1, 2, 3, 4, 5], date: null, bufferMin: 10 },
-  { id: 't2', title: 'Fußball', origin: 'Beispielstraße 1, Musterstadt', destination: 'Sportplatz, Musterdorf', arriveAt: '18:30', weekdays: [2, 4], date: null, bufferMin: 10 },
+  { id: 't1', title: 'Schule', origin: 'Beispielstraße 1, Musterstadt', destination: 'Musterweg 2, Musterstadt', arriveAt: '07:45', until: '13:00', weekdays: [1, 2, 3, 4, 5], date: null, bufferMin: 10, schoolOnly: true },
+  { id: 't2', title: 'Fußball', origin: 'Beispielstraße 1, Musterstadt', destination: 'Sportplatz, Musterdorf', arriveAt: '18:30', until: '20:00', weekdays: [2, 4], date: null, bufferMin: 10, schoolOnly: false },
+  { id: 't3', title: 'Klavier üben', origin: '', destination: '', arriveAt: '17:00', until: '17:30', weekdays: [1, 2, 3, 4, 5, 6, 7], date: null, bufferMin: 0, schoolOnly: false },
 ];
 
 let store: { key: string; value: TripStore } | null = null;

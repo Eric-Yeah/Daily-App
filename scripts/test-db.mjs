@@ -583,6 +583,11 @@ await test('Wann los: fremdes Konto, ohne Anmeldung und Edge Functions kommen ni
     await rejects(db.query(`${TRIP} '{1}', null)`), /row-level security/);
   });
   for (const role of ['anon', 'service_role']) await as(role, null, () => rejects(db.query('select * from daily.trips'), /permission denied/));
+  // 0018: the Study App's planning reads name and times, never an address
+  await as('service_role', null, () => db.query('select user_id, title, arrive_at, end_at, weekdays, trip_date, school_only from daily.trips'));
+  for (const sql of ['select origin from daily.trips', 'select destination from daily.trips', 'delete from daily.trips']) {
+    await as('service_role', null, () => rejects(db.query(sql), /permission denied/));
+  }
 });
 
 await test('Wann los: genau eins von Wochentagen und Datum, nur echte Wochentage', async () => {

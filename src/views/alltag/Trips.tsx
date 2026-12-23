@@ -3,10 +3,11 @@ import { SkeletonCard, StateCard } from '../../components/Block';
 import { ExternalLink } from '../../components/ExternalLink';
 import { Field } from '../../components/Field';
 import { Header } from '../../components/Header';
-import { driveText, GoogleMapsMark, routeProblem } from '../../components/Trips';
-import { leaveTime, mapsUrl, nextArrival, parseTrip, routeKey, upcoming, useRoutes, useTrips, weekdaysText, type RouteResult, type Trip, type TripErrors, type TripStore, type Upcoming } from '../../data/trips';
+import { driveText, GoogleMapsMark, routeProblem, timeText } from '../../components/Trips';
+import { hasDrive, leaveTime, mapsUrl, nextArrival, parseTrip, routeKey, upcoming, useRoutes, useTrips, weekdaysText, type RouteResult, type Trip, type TripErrors, type TripStore, type Upcoming } from '../../data/trips';
 import { today } from '../../data/personal';
 import { now as appNow, useNow } from '../../lib/clock';
+import { useHolidays } from '../../lib/holidays';
 import { formatDayShort, formatTime } from '../../lib/format';
 import { useSettings } from '../../lib/settings';
 import { isoDate, zonedParts } from '../../lib/time';
@@ -23,7 +24,7 @@ export function TripsPage({ path }: { path: string[] }) {
   if (!block || block.status !== 'ok') {
     return (
       <main class="page">
-        <Header dateLine="Mit dem Auto" title="Wann los" />
+        <Header dateLine="Routinen und Wege" title="Wann los" />
         {block ? <StateCard message={block.message} error /> : <SkeletonCard height={300} />}
       </main>
     );
@@ -34,8 +35,8 @@ export function TripsPage({ path }: { path: string[] }) {
     if (existing) return <TripForm key={existing.id} store={store} trips={block.data} existing={existing} />;
     return (
       <main class="page">
-        <Header dateLine="Wann los" title="Ziel" />
-        <StateCard message="Dieses Ziel gibt es nicht (mehr)." />
+        <Header dateLine="Wann los" title="Routine" />
+        <StateCard message="Diese Routine gibt es nicht (mehr)." />
         <a class="button button--secondary button--wide button--link" href={`#/${HOME}`}>
           Zur Übersicht
         </a>
@@ -56,19 +57,20 @@ function TripsHome({ store, trips }: { store: TripStore; trips: Trip[] }) {
   const { timeZone } = useSettings();
   const now = useNow();
   const [asked, setAsked] = useState<string[]>([]); // looked up on tap, for trips further ahead
-  const next = upcoming(trips, now, timeZone);
-  const over = trips.filter((t) => !nextArrival(t, now, timeZone));
-  const wanted = next.filter((u) => u.arrival.getTime() - now.getTime() <= DAY_MS || asked.includes(routeKey(u)));
+  const holidays = useHolidays(today(now));
+  const next = upcoming(trips, now, timeZone, holidays);
+  const over = trips.filter((t) => !nextArrival(t, now, timeZone, holidays));
+  const wanted = next.filter((u) => hasDrive(u.trip) && (u.arrival.getTime() - now.getTime() <= DAY_MS || asked.includes(routeKey(u))));
   const routeOf = useRoutes(wanted, store, now);
 
   return (
     <main class="page">
-      <Header dateLine="Mit dem Auto" title="Wann los" />
+      <Header dateLine="Routinen und Wege" title="Wann los" />
       <a class="button button--wide button--link" href={`#/${HOME}/neu`}>
-        Neues Ziel
+        Neue Routine
       </a>
       {trips.length === 0 && (
-        <StateCard message="Trag ein, wohin du fährst und wann du da sein willst. Daily rechnet mit dem Verkehr aus, wann du los musst, und zeigt es 2 Stunden vorher unter „Heute“." />
+        <StateCard message="Trag ein, wann du wo sein musst. Mit Fahrt rechnet Daily mit dem Verkehr aus, wann du los musst. Beides steht 2 Stunden vorher unter „Heute“." />
       )}
       {next.map((u) => (
         <TripRow key={u.trip.id} up={u} route={routeOf(u)} asking={wanted.includes(u)} now={now} timeZone={timeZone} onAsk={() => setAsked([...asked, routeKey(u)])} />
@@ -117,9 +119,13 @@ function TripRow({ up, route, asking, now, timeZone, onAsk }: { up: Upcoming; ro
         </a>
       </div>
       <p class="card-sub">
-        {trip.date ? formatDayShort(arrival, timeZone) : weekdaysText(trip.weekdays)}, da sein um {trip.arriveAt}, {trip.bufferMin} Min. Puffer
+        {trip.date ? formatDayShort(arrival, timeZone) : weekdaysText(trip.weekdays)}
+        {hasDrive(trip) ? `, da sein um ${trip.arriveAt}, ${trip.bufferMin} Min. Puffer` : `, ${timeText(trip)}`}
+        {trip.schoolOnly ? ', nicht in den Ferien' : ''}
       </p>
-      {leave && route?.status === 'ok' ? (
+      {!hasDrive(trip) ? (
+        <p class="block-state">Nächstes Mal {day}.</p>
+      ) : leave && route?.status === 'ok' ? (
         <div class="trip">
           <span class="trip__leave">{leave > now ? `${day === 'heute' ? 'Heute' : day === 'morgen' ? 'Morgen' : day} los um ${formatTime(leave, timeZone)}` : 'Jetzt los'}</span>
           <span class="trip__drive">
@@ -148,8 +154,11 @@ function TripRow({ up, route, asking, now, timeZone, onAsk }: { up: Upcoming; ro
 function TripForm({ store, trips, existing }: { store: TripStore; trips: Trip[]; existing?: Trip }) {
   const day = today(appNow());
   const [title, setTitle] = useState(existing?.title ?? '');
-  const [origin, setOrigin] = useState(existing?.origin ?? trips.at(-1)?.origin ?? ''); // mostly the same start
+  const [origin, setOrigin] = useState(existing?.origin || trips.findLast((t) => t.origin)?.origin || ''); // mostly the same start
   const [destination, setDestination] = useState(existing?.destination ?? '');
+  const [drive, setDrive] = useState(existing ? hasDrive(existing) : true);
+  const [until, setUntil] = useState(existing?.until ?? '');
+  const [schoolOnly, setSchoolOnly] = useState(existing?.schoolOnly ?? false);
   const [arriveAt, setArriveAt] = useState(existing?.arriveAt ?? '');
   const [kind, setKind] = useState<'weekly' | 'once'>(existing?.date ? 'once' : 'weekly');
   const [weekdays, setWeekdays] = useState(existing?.weekdays ?? []);
@@ -160,7 +169,7 @@ function TripForm({ store, trips, existing }: { store: TripStore; trips: Trip[];
 
   const submit = async (e: Event) => {
     e.preventDefault();
-    const { draft, errors: found } = parseTrip({ title, origin, destination, arriveAt, kind, weekdays, date, buffer }, day);
+    const { draft, errors: found } = parseTrip({ title, origin, destination, drive, arriveAt, until, schoolOnly, kind, weekdays, date, buffer }, day);
     setErrors(found ?? {});
     if (!draft) return;
     setBusy(true);
@@ -179,25 +188,42 @@ function TripForm({ store, trips, existing }: { store: TripStore; trips: Trip[];
 
   return (
     <form class="page" onSubmit={submit} noValidate>
-      <Header dateLine="Wann los" title={existing ? 'Ziel bearbeiten' : 'Neues Ziel'} />
+      <Header dateLine="Wann los" title={existing ? 'Routine bearbeiten' : 'Neue Routine'} />
       <section class="card">
         <Field label="Name" error={errors.title}>
           <input class="input" value={title} maxLength={60} autocomplete="off" placeholder="z. B. Schule" onInput={(e) => setTitle(e.currentTarget.value)} />
         </Field>
-        <Field label="Start" error={errors.origin}>
-          <input class="input" value={origin} maxLength={200} autocomplete="off" placeholder="Straße, Hausnummer, Ort" onInput={(e) => setOrigin(e.currentTarget.value)} />
-        </Field>
-        <Field label="Ziel" error={errors.destination}>
-          <input class="input" value={destination} maxLength={200} autocomplete="off" placeholder="Straße, Hausnummer, Ort" onInput={(e) => setDestination(e.currentTarget.value)} />
-        </Field>
+        <div class="segmented segmented--2" role="group" aria-label="Fahrt">
+          <button type="button" aria-pressed={drive} onClick={() => setDrive(true)}>
+            Mit Fahrt
+          </button>
+          <button type="button" aria-pressed={!drive} onClick={() => setDrive(false)}>
+            Ohne Fahrt
+          </button>
+        </div>
+        {drive && (
+          <>
+            <Field label="Start" error={errors.origin}>
+              <input class="input" value={origin} maxLength={200} autocomplete="off" placeholder="Straße, Hausnummer, Ort" onInput={(e) => setOrigin(e.currentTarget.value)} />
+            </Field>
+            <Field label="Ziel" error={errors.destination}>
+              <input class="input" value={destination} maxLength={200} autocomplete="off" placeholder="Straße, Hausnummer, Ort" onInput={(e) => setDestination(e.currentTarget.value)} />
+            </Field>
+          </>
+        )}
         <div class="field-row field-row--top">
-          <Field label="Da sein um" error={errors.arriveAt}>
+          <Field label={drive ? 'Da sein um' : 'Beginn'} error={errors.arriveAt}>
             <input class="input" type="time" value={arriveAt} onInput={(e) => setArriveAt(e.currentTarget.value)} />
           </Field>
+          <Field label="Bis (optional)" error={errors.until}>
+            <input class="input" type="time" value={until} onInput={(e) => setUntil(e.currentTarget.value)} />
+          </Field>
+        </div>
+        {drive && (
           <Field label="Puffer in Minuten" error={errors.buffer}>
             <input class="input" inputMode="numeric" maxLength={3} value={buffer} onInput={(e) => setBuffer(e.currentTarget.value)} />
           </Field>
-        </div>
+        )}
         <div class="segmented segmented--2" role="group" aria-label="Wie oft">
           <button type="button" aria-pressed={kind === 'weekly'} onClick={() => setKind('weekly')}>
             Jede Woche
@@ -222,6 +248,15 @@ function TripForm({ store, trips, existing }: { store: TripStore; trips: Trip[];
             <input class="input" type="date" min={day} value={date} onInput={(e) => setDate(e.currentTarget.value)} />
           </Field>
         )}
+        {kind === 'weekly' && (
+          <label class="setting">
+            <span>
+              Gehört zur Schule
+              <span class="setting__hint">Fällt in den Ferien von selbst aus.</span>
+            </span>
+            <input type="checkbox" checked={schoolOnly} onChange={(e) => setSchoolOnly(e.currentTarget.checked)} />
+          </label>
+        )}
       </section>
       {errors.form && (
         <p class="form-error" role="alert">
@@ -238,7 +273,7 @@ function TripForm({ store, trips, existing }: { store: TripStore; trips: Trip[];
       </div>
       {existing && (
         <button class="link-button link-button--danger" type="button" onClick={del}>
-          Ziel löschen
+          Routine löschen
         </button>
       )}
     </form>
