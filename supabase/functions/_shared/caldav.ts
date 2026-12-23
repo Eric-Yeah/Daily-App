@@ -75,6 +75,47 @@ export async function openCalendar(user: string, password: string, fetcher: Fetc
   if (!base.pathname.endsWith('/')) base.pathname += '/';
   const at = (href: string) => new URL(href, base).href;
 
+  type Entry = { href: string; etag: string; ics: string };
+  const read = (xml: string): Entry[] =>
+    responses(xml).flatMap((r) => {
+      const href = tag(r, 'href');
+      if (!href) return [];
+      return [{ href: new URL(text(href.trim()), base).pathname, etag: text((tag(r, 'getetag') ?? '').trim()), ics: text(tag(r, 'calendar-data') ?? '').trim() }];
+    });
+  const key = (href: string) => decodeURIComponent(href);
+
+  /**
+   * iCloud leaves the content of some entries out of a query. They are asked for by name, and the rest one by one.
+   * Only "404 Not Found" means an entry is gone: without this it would look deleted and its routine would be removed.
+   */
+  async function complete(entries: Entry[]): Promise<void> {
+    const open = () => entries.filter((e) => !e.ics);
+    const missing = open();
+    if (!missing.length) return;
+    console.warn('daily-calendar', `${missing.length} of ${entries.length} entries came without content`);
+    for (let i = 0; i < missing.length; i += 50) {
+      const part = missing.slice(i, i + 50);
+      const body =
+        '<?xml version="1.0"?><c:calendar-multiget xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:getetag/><c:calendar-data/></d:prop>' +
+        part.map((e) => `<d:href>${e.href.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</d:href>`).join('') +
+        '</c:calendar-multiget>';
+      const found = new Map(read((await dav('REPORT', base.href, '1', body)).xml).map((e) => [key(e.href), e]));
+      for (const e of part) Object.assign(e, found.get(key(e.href))?.ics ? { ics: found.get(key(e.href))!.ics, etag: found.get(key(e.href))!.etag || e.etag } : {});
+    }
+    const left = open();
+    if (left.length > 30) throw new CalendarError('error', `${left.length} of ${entries.length} entries without content`);
+    for (const e of left) {
+      const { res } = await call('GET', at(e.href), {});
+      if (res.status === 404) entries.splice(entries.indexOf(e), 1);
+      else if (res.status !== 200) throw new CalendarError('error', `GET ${res.status}`);
+      else {
+        e.ics = (await res.text()).trim();
+        e.etag = res.headers.get('etag') ?? e.etag;
+        if (!e.ics) throw new CalendarError('error', 'empty entry');
+      }
+    }
+  }
+
   return {
     path: base.pathname,
     async list() {
@@ -84,13 +125,10 @@ export async function openCalendar(user: string, password: string, fetcher: Fetc
         '<c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"/></c:comp-filter></c:filter></c:calendar-query>';
       const { xml } = await dav('REPORT', base.href, '1', query);
       if (!/<(?:[\w-]+:)?multistatus[\s>/]/i.test(xml)) throw new CalendarError('error', 'no list');
-      return responses(xml).map((r) => {
-        const href = tag(r, 'href');
-        const data = tag(r, 'calendar-data');
-        // An entry without content must stop the run, or it would be taken for deleted.
-        if (!href || !data) throw new CalendarError('error', 'incomplete list');
-        return { href: new URL(text(href.trim()), base).pathname, etag: text((tag(r, 'getetag') ?? '').trim()), ics: text(data) };
-      });
+      // the calendar itself can be among the answers
+      const entries = read(xml).filter((e) => !e.href.endsWith('/'));
+      await complete(entries);
+      return entries.filter((e) => e.ics);
     },
     async put(href, ics, etag) {
       const match: Record<string, string> = etag === null ? { 'If-None-Match': '*' } : etag ? { 'If-Match': etag } : {};

@@ -18,6 +18,9 @@ function fakeCloud() {
   let n = 0;
   const calls: { method: string; url: string; auth: string | null }[] = [];
   const put = (name: string, ics: string) => events.set(PATH + name, { ics, etag: `"${++n}"` });
+  /** Entries a query answers without content; "ghost" ones do not exist at all. */
+  const hidden = new Set<string>();
+  const ghosts = new Set<string>();
   const multi = (body: string) => new Response(`<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">${body}</d:multistatus>`, { status: 207 });
   const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const fetch = async (url: string, init: RequestInit) => {
@@ -34,9 +37,20 @@ function fakeCloud() {
           .map(([name, id]) => `<d:response><d:href>/100/calendars/${id}/</d:href><d:propstat><d:prop><d:displayname>${name}</d:displayname><d:resourcetype><d:collection/><calendar xmlns="urn:ietf:params:xml:ns:caldav"/></d:resourcetype></d:prop></d:propstat></d:response>`)
           .join(''),
       );
+    const entry = (href: string, e: { ics: string; etag: string }, content: boolean) =>
+      `<d:response><d:href>${href}</d:href><d:propstat><d:prop><d:getetag>${e.etag}</d:getetag>${content ? `<c:calendar-data xmlns:c="urn:ietf:params:xml:ns:caldav">${escape(e.ics)}</c:calendar-data>` : ''}</d:prop></d:propstat></d:response>`;
+    if (init.method === 'REPORT' && body.includes('calendar-multiget')) return multi([...events].filter(([href]) => body.includes(href) && !href.includes('get-only')).map(([href, e]) => entry(href, e, true)).join(''));
     if (init.method === 'REPORT') {
       expect(body).not.toContain('time-range');
-      return multi([...events].map(([href, e]) => `<d:response><d:href>${href}</d:href><d:propstat><d:prop><d:getetag>${e.etag}</d:getetag><c:calendar-data xmlns:c="urn:ietf:params:xml:ns:caldav">${escape(e.ics)}</c:calendar-data></d:prop></d:propstat></d:response>`).join(''));
+      return multi(
+        `<d:response><d:href>${PATH}</d:href><d:propstat><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat></d:response>` +
+          [...events].map(([href, e]) => entry(href, e, !hidden.has(href))).join('') +
+          [...ghosts].map((href) => entry(href, { ics: '', etag: '"0"' }, false)).join(''),
+      );
+    }
+    if (init.method === 'GET') {
+      const found = events.get(pathname);
+      return found ? new Response(found.ics, { status: 200, headers: { etag: found.etag } }) : new Response(null, { status: 404 });
     }
     const old = events.get(pathname);
     if (headers.get('if-none-match') && old) return new Response(null, { status: 412 });
@@ -48,7 +62,7 @@ function fakeCloud() {
     events.set(pathname, { ics: body, etag: `"${++n}"` });
     return new Response(null, { status: 201, headers: { etag: `"${n}"` } });
   };
-  return { events, calls, put, fetch };
+  return { events, calls, put, fetch, hidden, ghosts };
 }
 
 function fakeDb(start: Routine[] = []) {
@@ -173,6 +187,16 @@ describe('keeping app and calendar in step', () => {
     expect(await t.run()).toMatchObject({ pending: [], sent: 0, updated: 0 });
     expect(t.cloud.events.size).toBe(1);
     expect(t.routines.size).toBe(0);
+  });
+
+  it('asks again for entries that come without content, and drops ones that do not exist', async () => {
+    const t = await setup();
+    for (const n of ['a.ics', 'get-only.ics']) {
+      t.cloud.put(n, weekly);
+      t.cloud.hidden.add(PATH + n);
+    }
+    t.cloud.ghosts.add(`${PATH}ghost.ics`);
+    expect((await t.run()).pending.map((s) => s.href).sort()).toEqual([`${PATH}a.ics`, `${PATH}get-only.ics`]);
   });
 
   it('says nothing about old events', async () => {
