@@ -18,10 +18,10 @@ export function useGreeting(base: string, withName = true): string {
   return withName && displayName ? `${base}, ${displayName}` : base;
 }
 
-export function MockBanner() {
+export function MockBanner({ text = 'Beispieldaten · keine echten Kurse' }: { text?: string }) {
   return (
     <div class="mock-banner" role="note">
-      Beispieldaten · keine echten Kurse
+      {text}
     </div>
   );
 }

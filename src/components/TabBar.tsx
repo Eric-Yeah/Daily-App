@@ -1,6 +1,6 @@
 import type { Route } from '../router';
 
-const ICON = { width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' } as const;
+const ICON = { width: 26, height: 26, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' } as const;
 
 const TABS: { route: Route; label: string; icon: preact.JSX.Element }[] = [
   {
@@ -14,21 +14,20 @@ const TABS: { route: Route; label: string; icon: preact.JSX.Element }[] = [
     ),
   },
   {
+    route: 'alltag',
+    label: 'Alltag',
+    icon: (
+      <svg {...ICON}>
+        <path d="M4 7l1.5 1.5L8 6M4 16l1.5 1.5L8 15M12 7h8M12 16h8" />
+      </svg>
+    ),
+  },
+  {
     route: 'depot',
     label: 'Depot',
     icon: (
       <svg {...ICON}>
         <path d="M3 18 L9 11 L13 15 L21 6" />
-      </svg>
-    ),
-  },
-  {
-    route: 'news',
-    label: 'News',
-    icon: (
-      <svg {...ICON}>
-        <rect x="4" y="4" width="16" height="16" rx="3" />
-        <path d="M8 9H16M8 13H16M8 17H12" />
       </svg>
     ),
   },

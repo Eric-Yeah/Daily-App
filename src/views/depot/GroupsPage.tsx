@@ -90,7 +90,7 @@ export function GroupsPage() {
           {message}
         </p>
       )}
-      <a class="button button--secondary button--wide" href="#/depot">
+      <a class="button button--secondary button--wide" href="#/depot/positionen">
         Fertig
       </a>
     </main>

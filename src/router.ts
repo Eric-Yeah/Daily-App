@@ -1,10 +1,27 @@
 import { useEffect, useState } from 'preact/hooks';
 
 // Hash routing, because GitHub Pages has no SPA fallback for deep links.
-export type Route = 'heute' | 'depot' | 'news' | 'mehr';
-const ROUTES: Route[] = ['heute', 'depot', 'news', 'mehr'];
+export type Route = 'heute' | 'alltag' | 'depot' | 'mehr';
+const ROUTES: Route[] = ['heute', 'alltag', 'depot', 'mehr'];
 
-function parse(hash: string): Route {
+// Addresses from before 0.19 (home-screen links, old notifications, stored briefings) keep working.
+const MOVED: [string, string][] = [
+  ['news', 'depot/news'],
+  ['mehr/verliehen', 'alltag/verliehen'],
+];
+
+/** The current address for an old one: "#/news" → "#/depot/news". Others come back unchanged. */
+export function canonicalHash(hash: string): string {
+  const path = hash.replace(/^#\/?/, '');
+  for (const [from, to] of MOVED) {
+    if (path === from || path.startsWith(`${from}/`) || path.startsWith(`${from}?`)) return `#/${to}${path.slice(from.length)}`;
+  }
+  return hash;
+}
+
+const currentHash = () => canonicalHash(location.hash);
+
+export function parseRoute(hash: string): Route {
   const name = hash.replace(/^#\/?/, '').split(/[/?]/)[0];
   return (ROUTES as string[]).includes(name) ? (name as Route) : 'heute';
 }
@@ -15,10 +32,10 @@ export function pathParts(hash: string): string[] {
 }
 
 function useHash(): string {
-  const [hash, setHash] = useState(() => location.hash);
+  const [hash, setHash] = useState(currentHash);
   useEffect(() => {
     const onChange = () => {
-      setHash(location.hash);
+      setHash(currentHash());
       window.scrollTo(0, 0);
     };
     window.addEventListener('hashchange', onChange);
@@ -28,7 +45,7 @@ function useHash(): string {
 }
 
 export function useRoute(): Route {
-  return parse(useHash());
+  return parseRoute(useHash());
 }
 
 /** Sub path below the tab, e.g. ["p", "123"] for "#/depot/p/123". */

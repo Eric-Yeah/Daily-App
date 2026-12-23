@@ -1,9 +1,14 @@
 # Daily
 
-Deine persönliche Tages-App (PWA, iPhone zuerst, läuft auch am Mac): **Morgen**, **Nachmittag** und **Abend** mit Depot-Überblick, Marktmeldungen, Training, Terminen und Aufgaben.
+Deine persönliche Alltags-App (PWA, iPhone zuerst, läuft auch am Mac), mit vier Tabs:
+
+- **Heute** zeigt nur, was gerade zählt: Schule, Klausuren, Aufgaben, Training, bald fällige Verleihsachen, abends den Tagesabschluss.
+- **Alltag** sammelt alle Bereiche: Schule und Klausuren, Aufgaben, Training, Verliehen und geschuldet.
+- **Depot** hat Überblick, Positionen und News und ist immer gesperrt (Face ID, Touch ID oder Passwort).
+- **Mehr** enthält die Einstellungen.
 
 - Adresse: `https://eric-yeah.github.io/Daily-App/`
-- Design in [`design/`](design/) (nur Referenz, wird nicht ausgeliefert). Der Projektbrief liegt nur lokal und ist nicht im Repository.
+- Look: `src/styles/tokens.css`. In [`design/`](design/) liegt der alte Entwurf bis 0.18 (Archiv, wird nicht ausgeliefert). Der Projektbrief liegt nur lokal und ist nicht im Repository.
 
 > **Informationen, keine Anlageberatung.** KI-Zusammenfassungen können Fehler enthalten, bitte das Original prüfen.
 
@@ -20,7 +25,7 @@ Deine persönliche Tages-App (PWA, iPhone zuerst, läuft auch am Mac): **Morgen*
 | M7 | Overload und Study App | **fertig** (Training ohne Plan) |
 | M8 | Feinschliff, Passkey-Login | **fertig** (Passkey einmal im Dashboard einschalten, Supabase-Beta) |
 
-**Vorlesen:** Unter „Heute“ liest die Taste „Briefing anhören“ das Morgen-, Nachmittags- oder Abendbriefing vor (Marktüberblick, Depot, Meldungen, Termine, Training). Die Stimme kommt von Google Cloud Text-to-Speech über die Edge Function `daily-speech` (nur der Text wird übertragen, nur für den Owner). Der API-Schlüssel liegt als Supabase-Secret `DAILY_GOOGLE_TTS_API_KEY` (in der Google-Cloud-Console auf die Cloud Text-to-Speech API eingeschränkt). Die Function zählt die Zeichen in `daily.ai_usage` (Modell `google-tts`) und stoppt bei 800.000 Zeichen im Monat, unter dem kostenlosen Kontingent von Google. Stimme und Tempo unter Mehr → Vorlesen.
+**Vorlesen:** Unter „Heute“ liest die Taste „Dein Tag anhören“ Schule, Klausuren und Training vor, also das, was dort gerade steht. Finanzen, Aufgaben und Verliehenes werden nie vorgelesen. Die Stimme kommt von Google Cloud Text-to-Speech über die Edge Function `daily-speech` (nur der Text wird übertragen, nur für den Owner). Der API-Schlüssel liegt als Supabase-Secret `DAILY_GOOGLE_TTS_API_KEY` (in der Google-Cloud-Console auf die Cloud Text-to-Speech API eingeschränkt). Die Function zählt die Zeichen in `daily.ai_usage` (Modell `google-tts`) und stoppt bei 800.000 Zeichen im Monat, unter dem kostenlosen Kontingent von Google. Stimme und Tempo unter Mehr → Vorlesen.
 
 Beispieldaten gibt es nur noch, solange du **keine Positionen** angelegt hast. Dann steht oben „Beispieldaten · keine echten Kurse“; unter **Mehr → Beispieldaten anzeigen** schaltest du sie aus. Sobald Positionen da sind, ist alles echt: Anmeldung, Einstellungen, Aufgaben, Zeile zum Tag, Depot (Positionen, Gruppen, CSV), Kurse, Indizes und US-Markt, Meldungen mit KI-Kurzfassung, Markttermine, Briefings, Push, Training aus Overload und „Dein Tag“ aus der Study App. Das Wetter fehlt noch.
 
@@ -53,11 +58,10 @@ Welche Ansicht vorgewählt ist und was die Countdowns anzeigen, hängt von der U
 |---|---|
 | `npm test` | Tests (Zahlenformat, Zeitlogik, Sperre, Aufgaben, Verliehenes, ISIN, CSV inkl. Mac-Formate, Depot-Berechnung) |
 | `npm run test:db` | Datenbank-Tests: Migrationen und Row Level Security in einer Test-Datenbank (nie die echte) |
-| `npm run test:e2e` | Browser-Test fürs Vorlesen: baut die App wie veröffentlicht (mit CSP und Service Worker), tippt bei 390 px auf „Briefing anhören“ und prüft, dass echtes MP3 abspielt (Pause, Weiter, Vor, Zurück). Google und Supabase sind dabei nachgebildet. Braucht einen Playwright-Chromium |
+| `npm run test:e2e` | Browser-Test für Depot-Sperre und Vorlesen: baut die App wie veröffentlicht (mit CSP und Service Worker), prüft bei 390 px, dass das Depot gesperrt ist und vorher keine Finanzdaten lädt, tippt auf „Dein Tag anhören“ und prüft, dass echtes MP3 abspielt (Pause, Weiter, Vor, Zurück). Google und Supabase sind dabei nachgebildet. Braucht einen Playwright-Chromium |
 | `npm run check:public` | Prüft, dass nichts Privates im Code steht |
 | `npm run build` | Typprüfung + fertige App in `dist/` |
 | `npm run preview` | Den Build lokal ansehen (mit Service Worker und CSP) |
-| `npm run icons` | App-Icons neu erzeugen |
 
 ## Veröffentlichen (GitHub Pages)
 
@@ -114,7 +118,8 @@ Neue Migrationen kommen später genauso als nummerierte Dateien in `supabase/mig
 
 1. App öffnen → mit E-Mail und Passwort deines Study-App-Kontos anmelden. Du bleibst danach angemeldet.
 2. *Mehr* → *Sicherheit* → **Einrichten** → Face ID bestätigen (am Mac Touch ID).
-3. Ab jetzt fragt Daily beim Öffnen und nach einer Pause (einstellbar, Standard 5 Minuten) nach Face ID. Ohne Face ID geht es mit „Stattdessen mit Passwort“.
+3. Ab jetzt öffnest du damit das **Depot**. Es ist immer gesperrt, lädt seine Daten erst nach dem Entsperren und sperrt sich wieder, wenn Daily länger im Hintergrund war (einstellbar, Standard 5 Minuten). Ohne Face ID geht es mit deinem Passwort.
+4. Auf Wunsch *Mehr* → *Sicherheit* → **Ganze App sperren**: Dann fragt Daily schon beim Öffnen. Das Depot fragt trotzdem noch einmal.
 
 **Ehrlicher Hinweis:** Die Face-ID-Sperre ist eine Schutzschicht gegen fremde Hände am entsperrten Handy. Sie läuft auf dem Gerät. Der eigentliche Schutz deiner Daten sind die Anmeldung und die Row Level Security in der Datenbank. Eine echte Anmeldung per Face ID gibt es als Passkey, siehe nächster Abschnitt.
 
@@ -158,7 +163,7 @@ Im Tab **Depot** legst du Positionen an (Name, ISIN oder WKN, Stückzahl, Einsta
 - `daily-news` alle 30 Minuten (6 bis 23 Uhr): holt Meldungen aus festen, öffentlich angebotenen Feeds (tagesschau.de, Handelsblatt, FAZ, SPIEGEL, ZEIT, n-tv, CNBC, MarketWatch, BBC, Guardian, EZB, Fed, Bank of England, Bundesbank) Gespeichert werden nur Titel, Anreißer, Link, Quelle und Zeit, nie der ganze Artikel. Alle Meldungen werden gespeichert; passende werden über die Themen deinen Positionen zugeordnet („betrifft 3 Positionen“). Neue Meldungen fasst Claude Haiku 5.5 kurz zusammen (zuerst die zu deinen Positionen und von Notenbanken, allgemeine Marktmeldungen nur einige pro Lauf, damit das Monatsbudget reicht), in der Sprache der Quelle, mit Wichtigkeit 1 bis 5. Älter als 14 Tage wird gelöscht.
 - `daily-briefing` alle 15 Minuten: erstellt Morgen-, Nachmittags- und Abendbriefing zur eingestellten Zeit („Heute wichtig“, „Was bewegt den Markt gerade“, „Treiber des Tages“) und dazu den **Marktüberblick**: ein kompakter KI-Text mit den letzten Indexschlusskursen, den wichtigsten Meldungen und den Terminen, jeder Absatz mit Quellenlinks (Kosten: Morgen und Abend je etwa 0,5 Cent, Mittag etwa 0,2 Cent). Morgens und abends ist der Überblick die **Langfassung** (bis etwa 5 bis 7 Minuten Lesezeit): erst ein Plan mit 6 bis 9 Themen, dann ein kurzer KI-Aufruf pro Thema. An ruhigen Tagen wird er kürzer, es wird nicht aufgefüllt. Alle KI-Aufrufe laufen mit Claude Haiku 5.5 ohne zusätzliches Nachdenken. Eine **Web-Suche** der Anthropic-API (10 $ pro 1.000 Suchen) ist eingebaut, aber abgeschaltet (`WEB_SEARCH_ENABLED` in `daily-briefing`): Reuters, AP, FT, BBC und MarketWatch sperren den Such-Crawler, und im Test brachte sie wenig Neues.
 - Der Live-Blog lässt sich mit `LIVE_BLOG_ENABLED` abschalten (`supabase/functions/_shared/liveblog.ts` und `src/lib/features.ts`, beide auf `false` setzen und `daily-news` neu deployen).
-- `daily-news` schreibt von 10:30 bis 23 Uhr zusätzlich den **Live-Blog** für Mittag/Nachmittag: bei jedem Abruf bekommt die KI die neu gespeicherten Meldungen und schreibt 0 bis 3 kurze Einträge (Tabelle `liveblog_entries`, Migration `0008_liveblog.sql`, im SQL Editor ausführen). Die Tagesansicht „Mittag/Nachmittag“ zeigt ihn und lädt alle 2 Minuten neu. und schickt den Push „Dein … ist fertig“ ohne Zahlen.
+- `daily-news` schreibt von 10:30 bis 23 Uhr zusätzlich den **Live-Blog** für Mittag/Nachmittag: bei jedem Abruf bekommt die KI die neu gespeicherten Meldungen und schreibt 0 bis 3 kurze Einträge (Tabelle `liveblog_entries`, Migration `0008_liveblog.sql`, im SQL Editor ausführen). Die Tagesansicht „Mittag/Nachmittag“ zeigt ihn und lädt alle 2 Minuten neu..
 - `daily-briefing` erstellt außerdem werktags ab 9:30 Uhr den **Marktstart** (Migration `0013_market_open.sql`, im SQL Editor ausführen, danach `daily-briefing` und `daily-news` neu deployen): Die Function holt dafür die Kurse von DAX, MDAX, Euro Stoxx 50, den US-Futures und einer festen Liste großer deutscher Werte (`OPEN_STOCKS` in `supabase/functions/_shared/marketopen.ts`, bei Indexänderungen dort anpassen), nimmt die größten Gewinner und Verlierer und lässt Claude Haiku 5.5 zwei bis drei Sätze schreiben. Gründe nennt die KI nur, wenn eine Meldung die Firma ausdrücklich nennt. Die Zahlen kommen nie von der KI. Kein Push. Findet sie bis 12 Uhr keinen DAX-Kurs von heute (Feiertag, Anbieter gesperrt), gibt es an dem Tag keine Karte. Kosten: etwa 0,2 Cent pro Tag. Test: `daily-briefing` mit `{"op":"generate","kind":"open"}` aufrufen.
 - **Filter in den News:** `daily-news` verwirft beim Abruf klar Fachfremdes (Sport, Promis, Horoskop, Rezepte; `_shared/newsNoise.ts`). Die KI bewertet jede Meldung mit 1 bis 5; die App blendet 1 und 2 standardmäßig aus (Meldungen zu deinem Depot bleiben ab Wertung 2 sichtbar, Notenbanken immer), der Schalter „Auch Unwichtiges“ zeigt alles. Zur Themen-Zuordnung kommen zu den Suchwörtern (`_shared/newsTopics.ts`) die KI-Zuordnung (sie sieht nur die Namen deiner Themen) und die Kurzfassung als Text.
 - `daily-news-detail` (nur auf Tipp, mit deiner Anmeldung): der Knopf **„Ausführlich (1 bis 2 Min.)“** unter einer Meldung. Die Function lädt die Artikelseite, liest den Text und lässt Claude Haiku 5.5 ihn in eigenen Worten auf etwa 100 bis 300 Wörter zusammenfassen. Eine **Bezahlschranke wird nicht umgangen**: Meldet die Seite den Artikel als nicht frei (schema.org `isAccessibleForFree`) oder ist nur ein Anreißer lesbar, gibt es keine lange Fassung, und die App sagt das. Kurze Artikel (unter etwa 1.200 Zeichen) bekommen auch keine. Gespeichert wird nur die eigene Zusammenfassung (Tabelle `news_details`, Migration `0011_news_details.sql`, im SQL Editor ausführen), nie der Artikel, und jeder Artikel höchstens einmal. Die App lädt die gespeicherte Zusammenfassung gemeinsam mit den News, sie bleibt also sichtbar (eingeklappt), solange die Meldung in der Liste steht (48 Stunden); gelöscht wird sie zusammen mit der Meldung nach 14 Tagen. Dazu gibt es ein **Fazit** mit höchstens 3 Sätzen (Migration `0012_news_conclusion.sql`): Kernaussage und mögliche Berührung mit den Themen deines Depots. Die KI bekommt dafür nur die Themen deiner Positionen, die im Artikel vorkommen, nie Namen, ISINs oder Beträge; sie beschreibt mögliche Zusammenhänge, sagt aber keinen Kurs voraus und empfiehlt nichts. Kosten: etwa 0,1 Cent pro Artikel, innerhalb des Monatsbudgets.
@@ -172,7 +177,7 @@ Im Tab **Depot** legst du Positionen an (Name, ISIN oder WKN, Stückzahl, Einsta
 3. Fertig, beim nächsten Abruf (spätestens nach 30 Minuten) gibt es Kurzfassungen. Ohne Schlüssel laufen Meldungen weiter, nur mit dem Anreißer der Quelle.
 4. Unter *Mehr* → *KI-Zusammenfassungen* stellst du die Obergrenze pro Monat ein (Standard 1 $) und siehst den Verbrauch. Ist sie erreicht, stoppt die KI bis zum Monatsende.
 
-**Push am iPhone:** Daily vom Home-Bildschirm öffnen → *Mehr* → *Benachrichtigungen* → **Einschalten** → erlauben → **Test senden**. Uhrzeiten: Morgen 07:00, Nachmittag aus, Abend 17:45 (änderbar).
+**Push am iPhone:** Daily vom Home-Bildschirm öffnen → *Mehr* → *Benachrichtigungen* → **Einschalten** → erlauben → **Test senden**. Uhrzeiten: Morgens 07:00, mittags aus, abends 17:45 (änderbar). Die Texte erinnern nur an deinen Tag („Dein Tag im Überblick“), nie an Depot oder Markt. Zur selben Zeit entsteht im Hintergrund das Marktbriefing fürs Depot.
 
 **Functions neu veröffentlichen** (nach Änderungen in `supabase/functions/`):
 ```bash
@@ -211,15 +216,21 @@ select status, return_message, start_time from cron.job_run_details order by sta
 
 **Gut zu wissen:** Der Verlauf füllt sich erst ab dem ersten Lauf. Die Schlusskurse des letzten Jahres holt die Function beim ersten Mal nach, dadurch sind „Woche, Monat, Jahr“ und die Vortagsänderung sofort da. Die Xetra-Feiertage stehen in `src/lib/time.ts` und müssen einmal im Jahr ergänzt werden.
 
-## Training und „Dein Tag“ (ab M7)
+## Schule und Training (ab M7)
 
 - **Training:** Daily liest die Tageszusammenfassungen, die Overload schon an die Study App schickt (Einheiten, Minuten, Art). Daraus: heute trainiert oder nicht, diese und letzte Woche, Streak in Wochen, zuletzt, Wochenleiste. Den Trainingsplan teilt Overload nicht, deshalb steht dort kein „geplant 16:30“. Voraussetzung: In Overload ist „Study App verbinden“ eingerichtet.
-- **Dein Tag:** aus der Study App der Stundenplan und die Vertretungen von heute (Stand: dein letzter Lanis-Abruf in der Study App) und Klausuren der nächsten 14 Tage.
+- **Schule:** aus der Study App der Stundenplan und die Vertretungen für heute und morgen (Stand: dein letzter Lanis-Abruf in der Study App) und Klausuren der nächsten 60 Tage. Unter „Heute“ stehen Klausuren ab 3 Tagen vorher.
 - Daily liest diese Daten nur und ändert nichts an Overload oder der Study App.
+
+## Heute und Alltag (ab 0.19)
+
+Jeder Bereich ist **ein Eintrag** in `src/alltag/areas.tsx`: Symbol mit Farbe, Seite unter *Alltag*, kurze Statuszeile und eine Karte für „Heute“, die selbst entscheidet, ob sie gerade wichtig ist. Ein neuer Bereich (zum Beispiel Packliste, Abos oder Abendcheck) ist ein weiterer Eintrag, „Heute“ und „Alltag“ ändern sich dafür nicht. Die Zeitregeln stehen in `src/lib/relevance.ts`.
+
+**Finanzen bleiben im Depot:** `src/lib/privacy.test.ts` folgt allen Importen von „Heute“, „Alltag“, „Mehr“ und dem Vorlesen und schlägt fehl, sobald dort Finanzdaten ankommen.
 
 ## Verliehen und geschuldet (ab 0.18)
 
-Unter *Mehr → Verliehen und geschuldet* hältst du fest, was du verliehen oder geliehen hast: Person, Betrag **oder** Gegenstand, Datum und optional „zurück bis“. Ist etwas offen, steht unter „Heute“ eine Karte mit den Summen und den nächsten vier Einträgen; ist nichts offen, fehlt sie. Ein Tipp auf den Haken markiert einen Eintrag als erledigt, 5 Sekunden lang geht „Rückgängig“, später unter *Erledigte anzeigen*.
+Unter *Alltag → Verliehen und geschuldet* hältst du fest, was du verliehen oder geliehen hast: Person, Betrag **oder** Gegenstand, Datum und optional „zurück bis“. Unter „Heute“ steht ein Eintrag nur, wenn er überfällig oder in den nächsten 3 Tagen fällig ist. Ein Tipp auf den Haken markiert einen Eintrag als erledigt, 5 Sekunden lang geht „Rückgängig“, später unter *Erledigte anzeigen*.
 
 **Einmalig einrichten (du klickst):** Supabase → *SQL Editor* → *+ New query* → Inhalt von [`supabase/migrations/0016_loans.sql`](supabase/migrations/0016_loans.sql) einfügen → *Run*. Vorher bleibt die Karte aus und die Seite meldet „gerade nicht verfügbar“.
 
@@ -240,13 +251,15 @@ Unter *Mehr → Verliehen und geschuldet* hältst du fest, was du verliehen oder
 
 ```
 src/
-  main.tsx, app.tsx, router.ts   Einstieg, Tabs (Heute, Depot, News, Mehr)
+  main.tsx, app.tsx, router.ts   Einstieg, Tabs (Heute, Alltag, Depot, Mehr)
   styles/                        Design-Tokens (Farben, Radien) und Styles
   lib/                           Zahlenformat, Zeitlogik, Diagramme, Einstellungen, Login, Sperre
   data/                          Datenquelle: Beispieldaten (mock.ts), Aufgaben/Notizen (personal.ts)
   components/                    Karten, Diagramme, Listen nach dem Design
-  views/today/                   Morgen, Nachmittag, Abend
-public/icons/                    App-Icons (erzeugt mit npm run icons)
+  alltag/areas.tsx               Bereiche für „Heute“ und „Alltag“
+  views/today/, views/alltag/    Heute und Alltag
+  views/depot/                   Depot: Überblick, Positionen, News (hinter der Sperre)
+public/icons/                    App-Icons
 supabase/migrations/             Datenbank: Tabellen und Sicherheitsregeln (im SQL Editor ausführen)
 supabase/tests/                  Nachbau der Supabase-Rollen für die Datenbank-Tests
 scripts/                         check:public, Datenbank-Tests, Icons
@@ -255,4 +268,4 @@ scripts/                         check:public, Datenbank-Tests, Icons
 
 ## Technik
 
-Vite + Preact + TypeScript, `vite-plugin-pwa` (Service Worker, Manifest), Vitest. Schriften: Plus Jakarta Sans und IBM Plex Mono über `@fontsource`. Ab M2: Supabase (Schema `daily` im Study-App-Projekt), Edge Functions für Kurse, News, KI und Push.
+Vite + Preact + TypeScript, `vite-plugin-pwa` (Service Worker, Manifest), Vitest. Schrift: Figtree über `@fontsource-variable`. Ab M2: Supabase (Schema `daily` im Study-App-Projekt), Edge Functions für Kurse, News, KI und Push.

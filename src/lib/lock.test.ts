@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { fromBase64Url, shouldLock, toBase64Url } from './lock';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { closeDepot, fromBase64Url, lockState, onVisibility, openDepot, shouldLock, toBase64Url } from './lock';
 
 describe('shouldLock', () => {
   const min = 60_000;
@@ -21,5 +21,38 @@ describe('base64url', () => {
     const text = toBase64Url(bytes);
     expect(text).not.toMatch(/[+/=]/);
     expect(Array.from(fromBase64Url(text))).toEqual(Array.from(bytes));
+  });
+});
+
+describe('Depot lock', () => {
+  const show = (visibilityState: 'hidden' | 'visible') => {
+    vi.stubGlobal('document', { visibilityState });
+    onVisibility();
+  };
+  afterEach(() => {
+    closeDepot();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('starts locked, even without Face ID on this device', () => {
+    expect(lockState()).toMatchObject({ depotLocked: true, locked: false });
+  });
+  it('stays open for a short look elsewhere, but is covered meanwhile', () => {
+    vi.useFakeTimers();
+    openDepot();
+    show('hidden');
+    expect(lockState()).toMatchObject({ depotLocked: false, depotCovered: true, covered: false });
+    vi.advanceTimersByTime(4 * 60_000);
+    show('visible');
+    expect(lockState()).toMatchObject({ depotLocked: false, depotCovered: false });
+  });
+  it('locks again after the chosen time in the background (5 minutes)', () => {
+    vi.useFakeTimers();
+    openDepot();
+    show('hidden');
+    vi.advanceTimersByTime(5 * 60_000);
+    show('visible');
+    expect(lockState().depotLocked).toBe(true);
   });
 });

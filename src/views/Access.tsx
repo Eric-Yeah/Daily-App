@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Header } from '../components/Header';
 import { passkeyKnown, passkeysSupported, signIn, signInWithPasskey, signOut, verifyPassword } from '../lib/auth';
 import { biometricName } from '../lib/device';
-import { lockErrorText, unlock, webAuthnLock } from '../lib/lock';
+import { biometricReady, lockErrorText, openDepot, unlock, webAuthnLock } from '../lib/lock';
 
 export function LoginPage() {
   const [email, setEmail] = useState('');
@@ -118,10 +118,16 @@ const OPEN_MS = 760;
 const reducedMotion = (): boolean =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Shown when the app is locked, and as a privacy cover while it is in the background. */
-export function LockScreen({ coverOnly = false }: { coverOnly?: boolean }) {
+/**
+ * Shown when the whole app or only the Depot is locked, and as a privacy cover while the app is in the background.
+ * Without Face ID on this device (only possible for the Depot) it asks for the password.
+ */
+export function LockScreen({ scope = 'app', coverOnly = false }: { scope?: 'app' | 'depot'; coverOnly?: boolean }) {
+  const name = scope === 'depot' ? 'Depot' : 'Daily';
+  const release = scope === 'depot' ? openDepot : unlock;
+  const biometric = biometricReady();
   const [message, setMessage] = useState('');
-  const [usePassword, setUsePassword] = useState(false);
+  const [usePassword, setUsePassword] = useState(!biometric);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState(false);
@@ -129,9 +135,9 @@ export function LockScreen({ coverOnly = false }: { coverOnly?: boolean }) {
 
   // Plays the opening animation, then lets the app in.
   const open = () => {
-    if (reducedMotion()) return unlock();
+    if (reducedMotion()) return release();
     setOpening(true);
-    setTimeout(unlock, OPEN_MS);
+    setTimeout(release, OPEN_MS);
   };
 
   // `auto`: started by the screen itself, not by a tap. Some browsers refuse that without a gesture,
@@ -151,7 +157,7 @@ export function LockScreen({ coverOnly = false }: { coverOnly?: boolean }) {
 
   // Ask for Face ID as soon as the lock appears (app start, return after the pause).
   useEffect(() => {
-    if (!coverOnly && document.visibilityState === 'visible') void faceId(true);
+    if (biometric && !coverOnly && document.visibilityState === 'visible') void faceId(true);
   }, [coverOnly]);
 
   const withPassword = async (e: Event) => {
@@ -164,7 +170,7 @@ export function LockScreen({ coverOnly = false }: { coverOnly?: boolean }) {
   };
 
   return (
-    <main class={`page page--plain lock${opening ? ' lock--opening' : ''}`} aria-label={opening ? 'Daily ist entsperrt' : 'Daily ist gesperrt'}>
+    <main class={`page ${scope === 'depot' ? 'lock--tab' : 'page--plain'} lock${opening ? ' lock--opening' : ''}`} aria-label={opening ? `${name} ist entsperrt` : `${name} ist gesperrt`}>
       <div class="lock__icon" aria-hidden="true">
         <span class="lock__ring" />
         <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -172,12 +178,18 @@ export function LockScreen({ coverOnly = false }: { coverOnly?: boolean }) {
           <rect x="5" y="11" width="14" height="10" rx="3" />
         </svg>
       </div>
-      <h1 class="lock__title">{opening ? 'Entsperrt' : 'Daily ist gesperrt'}</h1>
+      <h1 class="lock__title">{opening ? 'Entsperrt' : `${name} ist gesperrt`}</h1>
       {!coverOnly && (
         <section class="card gap-12 lock__panel">
-          <button class="button button--wide" type="button" onClick={() => void faceId()}>
-            Mit {biometricName()} entsperren
-          </button>
+          {biometric ? (
+            <button class="button button--wide" type="button" onClick={() => void faceId()}>
+              Mit {biometricName()} entsperren
+            </button>
+          ) : (
+            <p class="card-sub card-sub--loose">
+              Entsperre mit deinem Passwort. Mit {biometricName()} geht es schneller: einmal unter Mehr → Sicherheit einrichten.
+            </p>
+          )}
           {message && (
             <p class="form-error" role="alert">
               {message}

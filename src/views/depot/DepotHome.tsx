@@ -7,6 +7,8 @@ import { formatQuantity } from '../../lib/format';
 import { securityId } from '../../lib/isin';
 import { costBasisOf, monthlySavingsOf } from '../../lib/portfolio';
 import { DEFAULT_GROUPS } from '../../lib/topics';
+import { DepotNav } from './DepotNav';
+import { MarketSettings } from './MarketSettings';
 
 export function DepotHome() {
   const { block, store } = useDepot();
@@ -16,6 +18,7 @@ export function DepotHome() {
     return (
       <main class="page">
         <Header dateLine="Positionen und Gruppen" title="Depot" />
+        <DepotNav current="positionen" />
         <SkeletonCard height={200} />
       </main>
     );
@@ -24,6 +27,7 @@ export function DepotHome() {
     return (
       <main class="page">
         <Header dateLine="Positionen und Gruppen" title="Depot" />
+        <DepotNav current="positionen" />
         <StateCard title="Depot" message={block.message} error={block.status === 'error'} />
       </main>
     );
@@ -52,6 +56,7 @@ export function DepotHome() {
   return (
     <main class="page">
       <Header dateLine={dateLine} title="Depot" />
+      <DepotNav current="positionen" />
 
       <nav class="actions" aria-label="Depot-Aktionen">
         <a class="button" href="#/depot/neu">
@@ -88,11 +93,11 @@ export function DepotHome() {
         <>
           {monthlySavings > 0 && (
             <p class="note">
-              Sparpläne: <span class="mono"><Euro value={monthlySavings} decimals={monthlySavings % 1 ? 2 : 0} /></span> pro Monat
+              Sparpläne: <span><Euro value={monthlySavings} decimals={monthlySavings % 1 ? 2 : 0} /></span> pro Monat
               {' '}({active.filter((p) => p.savingsAmount).length} {active.filter((p) => p.savingsAmount).length === 1 ? 'Position' : 'Positionen'})
             </p>
           )}
-          <p class="note">Kurse und Tagesänderungen siehst du im Tab „Heute“. Die Kursabfrage läuft zu Handelszeiten alle 30 Minuten.</p>
+          <p class="note">Kurse und Tagesänderungen siehst du im „Überblick“. Die Kursabfrage läuft zu Handelszeiten alle 30 Minuten.</p>
           {sections.map((s) => (
             <PositionSection key={s.group?.id ?? 'none'} group={s.group} items={s.items} />
           ))}
@@ -107,6 +112,8 @@ export function DepotHome() {
           {showArchived && <PositionSection group={{ id: 'archiv', name: 'Archiviert', color: '#A9B8C9', sort: 0 }} items={archived} />}
         </>
       )}
+
+      <MarketSettings />
     </main>
   );
 }
@@ -119,7 +126,7 @@ function PositionSection({ group, items }: { group: Group | null; items: Positio
           <span class="dot" style={{ background: group?.color ?? '#A9B8C9' }} aria-hidden="true" />
           {group?.name ?? 'Ohne Gruppe'}
         </h2>
-        <span class="note mono"><Euro value={costBasisOf(items)} /></span>
+        <span class="note"><Euro value={costBasisOf(items)} /></span>
       </div>
       <ul class="plain-list position-list">
         {items.map((p) => (
@@ -128,7 +135,7 @@ function PositionSection({ group, items }: { group: Group | null; items: Positio
               <span class="position-row__main">
                 <span class="position-row__name">{p.name}</span>
                 <span class="position-row__sub">
-                  <span class="mono">{securityId(p)}</span> · <span class="nowrap">{formatQuantity(p.quantity)} Stk.</span> ·{' '}
+                  <span>{securityId(p)}</span> · <span class="nowrap">{formatQuantity(p.quantity)} Stk.</span> ·{' '}
                   <span class="nowrap">Ø <Euro value={p.costPerUnit} decimals={2} /></span>
                   {p.savingsAmount && (
                     <>
@@ -138,7 +145,7 @@ function PositionSection({ group, items }: { group: Group | null; items: Positio
                   )}
                 </span>
               </span>
-              <span class="position-row__value mono"><Euro value={p.quantity * p.costPerUnit} /></span>
+              <span class="position-row__value"><Euro value={p.quantity * p.costPerUnit} /></span>
             </a>
           </li>
         ))}

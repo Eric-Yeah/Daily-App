@@ -107,7 +107,7 @@ export function ImportPage() {
           <p class="card-sub card-sub--loose">
             {result.created} neu angelegt, {result.updated} aktualisiert, {result.skipped} übersprungen.
           </p>
-          <a class="button button--wide" href="#/depot">
+          <a class="button button--wide" href="#/depot/positionen">
             Zum Depot
           </a>
         </section>
@@ -222,7 +222,7 @@ export function ImportPage() {
                   <span class={`status status--${i.status}`}>{i.status === 'new' ? 'Neu' : i.status === 'duplicate' ? 'Schon da' : 'Fehler'}</span>
                   <span class="preview-row__main">
                     <span class="position-row__name">{i.name}</span>
-                    <span class="position-row__sub mono">
+                    <span class="position-row__sub">
                       {i.status === 'error'
                         ? `Zeile ${i.row}: ${i.message}`
                         : `${i.isin ?? `WKN ${i.wkn}`} · ${formatQuantity(i.quantity)} Stk. · Ø ${formatEuro(i.costPerUnit, { decimals: 2 })}${i.message ? ` · ${i.message}` : ''}`}
@@ -255,7 +255,7 @@ export function ImportPage() {
         </p>
       )}
       {!parsed && !result && (
-        <a class="button button--secondary button--wide" href="#/depot">
+        <a class="button button--secondary button--wide" href="#/depot/positionen">
           Zurück zum Depot
         </a>
       )}

@@ -1,1 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#1E2835"/><g fill="none" stroke="#8DB8FF" stroke-width="2" stroke-linecap="round" transform="translate(3.6 3.6) scale(0.7)"><circle cx="12" cy="12" r="4"/><path d="M12 2V4M12 20V22M2 12H4M20 12H22"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Daily">
+<title>Daily</title>
+<rect width="512" height="512" rx="112" fill="#2B66D1"/>
+<rect x="96" y="128" width="320" height="120" rx="44" fill="#1E2835"/>
+<path d="M96 212 H416 V360 A44 44 0 0 1 372 404 H140 A44 44 0 0 1 96 360 Z" fill="#FFFFFF"/>
+<rect x="168" y="96" width="24" height="56" rx="12" fill="#FFFFFF"/>
+<rect x="320" y="96" width="24" height="56" rx="12" fill="#FFFFFF"/>
+<polyline points="150,364 214,324 262,348 350,270" fill="none" stroke="#2B66D1" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="350" cy="270" r="20" fill="#1C8A62"/>
+</svg>

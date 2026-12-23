@@ -1,4 +1,4 @@
-// Real market data for the "Heute" views: the depot's value, groups, curves and the indices, read from the
+// Real market data for the Depot tab: the depot's value, groups, curves and the indices, read from the
 // price tables the Edge Function "daily-prices" fills (RLS: owner only). The app never calls a price provider.
 // What is missing stays missing: a block turns "empty" with the reason, a position without price is left out and counted.
 import { useEffect, useState } from 'preact/hooks';
@@ -221,14 +221,13 @@ const allFailed = <T extends object>(keys: (keyof T)[]): Partial<T> => {
 export async function marketMorning(now: Date): Promise<Partial<MorningData>> {
   const b = await loadCached(now);
   if (b === null) return {};
-  const noWeather: Pick<MorningData, 'weather'> = { weather: empty('Das Wetter folgt in einer späteren Version.') };
-  if (b === 'error') return { ...noWeather, ...allFailed<MorningData>(['indices', 'depot', 'kpis', 'alert']) };
+  if (b === 'error') return allFailed<MorningData>(['indices', 'depot', 'kpis', 'alert']);
   const c = compute(b, now);
   const idx = indices(c, MORNING_STRIP);
 
   if (!c.lastDay || c.result.value === 0) {
     const none = <T>() => empty<T>(NO_PRICES);
-    return { ...noWeather, indices: idx, depot: none(), kpis: none(), alert: none() };
+    return { indices: idx, depot: none(), kpis: none(), alert: none() };
   }
   const r = c.result;
   const history = depotHistory(held(b), b.closes, 10, c.lastDay).map((d) => ({ day: dateOf(d.day), value: d.value }));
@@ -237,7 +236,6 @@ export async function marketMorning(now: Date): Promise<Partial<MorningData>> {
       ? empty('Zum Jahresbeginn fehlen Vergleichskurse.')
       : ok({ sinceBuy: { pct: r.sinceBuyPct, abs: r.sinceBuyAbs }, ytd: { pct: r.ytdPct, abs: r.ytdAbs } });
   return {
-    ...noWeather,
     indices: idx,
     depot: ok({
       summary: { value: r.value, changeAbs: r.changeAbs, changePct: r.changePct },

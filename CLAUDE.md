@@ -16,6 +16,7 @@ Repository **und** Seite sind öffentlich. Deshalb gilt ohne Ausnahme:
 ## Arbeitsweise
 
 - Oberfläche und Texte auf Deutsch (du-Form), Code und Kommentare auf Englisch.
-- Design in `design/*.dc.html` ist verbindlich, Werte 1:1 übernehmen.
+- Look ab 0.19: dunkel, flache Listen statt Kästen, eine blaue Karte für das Wichtigste. Verbindlich sind die Werte in `src/styles/tokens.css`. `design/*.dc.html` ist der alte Look und nur noch Archiv.
+- Finanzen nur im gesperrten Tab Depot, nie in „Heute“, Push oder Vorlesen (`src/lib/privacy.test.ts` prüft das). Neue Alltagsbereiche als Eintrag in `src/alltag/areas.tsx`.
 - Nach Änderungen: `npm test`, `npm run build`, visuell auf 390 px prüfen (`?now=…` für die Uhrzeit, Berliner Zeit).
 - Jede Version, die Eric sieht, bekommt Release Notes: `version` in `package.json` erhöhen und oben in `src/lib/releaseNotes.ts` einen Eintrag auf Deutsch ergänzen (ein Test prüft das). Die App zeigt „Neue Version verfügbar“ und danach „Was ist neu“.

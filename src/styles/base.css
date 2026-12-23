@@ -1,10 +1,4 @@
-@import '@fontsource/plus-jakarta-sans/400.css';
-@import '@fontsource/plus-jakarta-sans/500.css';
-@import '@fontsource/plus-jakarta-sans/600.css';
-@import '@fontsource/plus-jakarta-sans/700.css';
-@import '@fontsource/plus-jakarta-sans/800.css';
-@import '@fontsource/ibm-plex-mono/500.css';
-@import '@fontsource/ibm-plex-mono/600.css';
+@import '@fontsource-variable/figtree';
 
 *,
 *::before,
@@ -25,6 +19,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
@@ -51,10 +46,6 @@ p {
 :focus-visible {
   outline: 2px solid var(--link);
   outline-offset: 2px;
-}
-
-.mono {
-  font-family: var(--font-mono);
 }
 
 .visually-hidden {

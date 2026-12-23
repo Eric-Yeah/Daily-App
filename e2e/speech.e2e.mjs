@@ -1,4 +1,4 @@
-// End-to-end test of "Briefing anhören" against the PRODUCTION build (with its Content-Security-Policy and the
+// End-to-end test of the Depot lock and of "Dein Tag anhören" against the PRODUCTION build (with its Content-Security-Policy and the
 // service worker), in Chromium at 390 px. The backend is faked: every request to the (made-up) Supabase project is
 // answered here, and the Edge Function "daily-speech" answers like the real one ({ status: 'ok', audio: <base64 MP3> })
 // with a real MP3 (24 kHz mono, like Google's MP3 output). iOS only lets a media element play after it was started
@@ -81,6 +81,21 @@ const wrapRow = {
   },
 };
 
+// "Heute" at 07:30 on Monday, 2026-10-12: school, and an exam in two days.
+const snapshots = [
+  {
+    kind: 'timetable',
+    data: {
+      validFrom: null,
+      periods: [{ period: 1, start: '07:45', end: '08:30' }],
+      lessons: [{ weekday: 0, period: 1, span: 6, start: '07:45', end: '13:00', abbr: 'D' }],
+    },
+  },
+];
+const exams = [{ title: 'Beispiel-Klausur', date: '2026-10-14', subjects: { name: 'Beispiel' } }];
+const PASSWORD = 'beispiel-passwort'; // invented, only checked by the fake backend below
+const financeRequests = [];
+
 // The real handler of the Edge Function (supabase/functions/_shared/tts.ts), with Google and the database faked:
 // Google answers { audioContent: <base64 MP3> } like text:synthesize does for audioEncoding MP3.
 const speechCalls = [];
@@ -137,6 +152,10 @@ async function backend(route) {
   }
   if (url.pathname.startsWith('/functions/v1/')) return json({});
   if (url.pathname === '/rest/v1/owner') return json([{ user_id: USER_ID }]);
+  if (url.pathname === '/auth/v1/token') return req.postDataJSON()?.password === PASSWORD ? json(session) : json({ code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400);
+  if (url.pathname === '/rest/v1/lanis_snapshots') return json(snapshots);
+  if (url.pathname === '/rest/v1/exams') return json(exams);
+  if (/\/rest\/v1\/(positions|groups|price_|news_|briefings|market_events|liveblog)/.test(url.pathname)) financeRequests.push(url.pathname);
   if (url.pathname === '/rest/v1/briefings') {
     if (url.searchParams.get('kind') === 'eq.open') return json([]);
     return json([wrapRow]);
@@ -215,7 +234,7 @@ const waitFor = async (what, check, timeout = 8000) => {
 };
 const bar = page.getByRole('region', { name: 'Vorlesen' });
 
-console.log('Vorlesen (Produktions-Build, CSP + Service Worker, 390 px, Tap-Regel wie iOS)');
+console.log('Depot-Sperre und Vorlesen (Produktions-Build, CSP + Service Worker, 390 px, Tap-Regel wie iOS)');
 
 const NOW = '?now=2026-10-12T07:30';
 await page.goto(APP + NOW);
@@ -231,8 +250,39 @@ await step('the page carries the production CSP and it allows the player sources
   assert.match(csp, /media-src[^;]*data:/, `CSP has no media-src with data: (${csp})`);
 });
 
-const listen = page.getByRole('button', { name: /Morgenbriefing anhören/ });
-await step('"Morgenbriefing anhören" is shown', async () => {
+await step('"Heute" shows the day and loads no finance data', async () => {
+  await page.getByText('Beispiel-Klausur').waitFor({ timeout: 15000 });
+  const text = await page.locator('main').innerText();
+  assert.doesNotMatch(text, /Depot|Markt|DAX|Börse/);
+  assert.deepEqual(financeRequests, []);
+});
+
+await step('the Depot is locked without Face ID too, a wrong password keeps it locked, the right one opens it', async () => {
+  const tab = (name) => page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name });
+  await tab('Depot').tap();
+  await page.getByRole('heading', { name: 'Depot ist gesperrt' }).waitFor({ timeout: 5000 });
+  assert.deepEqual(financeRequests, [], 'finance data was loaded behind the lock');
+  await page.screenshot({ path: `${ROOT}dist-e2e/depot-locked.png` });
+  await page.getByLabel('Passwort').fill('falsch');
+  await page.getByRole('button', { name: 'OK' }).tap();
+  await page.getByRole('alert').waitFor({ timeout: 5000 });
+  assert.equal(await page.getByRole('navigation', { name: 'Bereiche im Depot' }).count(), 0);
+  await page.getByLabel('Passwort').fill(PASSWORD);
+  await page.getByRole('button', { name: 'OK' }).tap();
+  await page.getByRole('navigation', { name: 'Bereiche im Depot' }).waitFor({ timeout: 5000 });
+  // The navigation is there a moment before the first request leaves the page.
+  for (let i = 0; i < 50 && !financeRequests.length; i++) await page.waitForTimeout(100);
+  assert.ok(financeRequests.length > 0, 'the opened Depot loads nothing');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${ROOT}dist-e2e/depot-open.png` });
+  await page.evaluate(() => (location.hash = '#/news')); // the old address
+  await page.getByRole('heading', { name: 'News', level: 1 }).waitFor({ timeout: 5000 });
+  assert.equal(await page.getByRole('button', { name: /anhören/ }).count(), 0);
+  await tab('Heute').tap();
+});
+
+const listen = page.getByRole('button', { name: /Dein Tag anhören/ });
+await step('"Dein Tag anhören" is shown', async () => {
   await listen.waitFor({ state: 'visible', timeout: 15000 });
 });
 
@@ -257,7 +307,7 @@ await step('tapping it plays the MP3 from daily-speech (playing, time advances, 
   assert.ok(first.body.text.length > 0 && first.body.text.length <= 700, 'text missing or too long for the function');
   assert.equal(first.body.voice, 'de-DE-Neural2-F');
   assert.equal(first.body.rate, 1);
-  assert.match(await bar.innerText(), /Morgenbriefing/);
+  assert.match(await bar.innerText(), /Dein Tag/);
 });
 
 await step('the player fits 390 px (no horizontal scroll, bar inside the viewport)', async () => {

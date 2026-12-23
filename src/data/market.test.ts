@@ -74,14 +74,13 @@ describe('marketAfternoon', () => {
 });
 
 describe('marketMorning', () => {
-  it('computes the depot, the since-purchase and year numbers and drops the mock weather', async () => {
+  it('computes the depot, the since-purchase and year numbers', async () => {
     const r = await marketMorning(now);
     if (r.depot?.status !== 'ok' || r.kpis?.status !== 'ok') throw new Error('expected ok blocks');
     expect(r.depot.data.summary.value).toBe(1020);
     expect(r.depot.data.missing).toBe(1);
     expect(r.kpis.data.sinceBuy.abs).toBeCloseTo(1020 - 800);
     expect(r.kpis.data.ytd.pct).toBeCloseTo(((102 - 80) / 80) * 100);
-    expect(r.weather?.status).toBe('empty');
   });
 
   it('reports indices without a quote as missing, never as zero', async () => {

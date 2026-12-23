@@ -9,8 +9,6 @@ import { readingMinutes } from '../lib/readingTime';
 import { useCollapsed } from '../lib/collapsed';
 import { LIVE_BLOG_ENABLED } from '../lib/features';
 import { FoldHead } from './Fold';
-import { ListenButton } from './Listen';
-import { wrapSegments } from '../lib/briefingScript';
 import { isoDate, zonedParts } from '../lib/time';
 import { safeHref } from '../lib/safeUrl';
 
@@ -86,7 +84,6 @@ export function WrapCard({ kind }: { kind?: WrapKind }) {
       <h2 class="wrap__headline">{w.headline}</h2>
       {!collapsed && (
         <>
-          {!kind && <ListenButton id="wrap" title="Marktüberblick" script={wrapSegments(w)} pending={false} secondary />}
           {w.sections.map((s) => (
             <div key={s.title} class="wrap__section">
               <h3>{s.title}</h3>

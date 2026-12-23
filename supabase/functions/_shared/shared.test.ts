@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { daysBetween, hhmm, parts } from './berlin.ts';
-import { headlineDrivers, importantItems, inDays, rankNews, type NewsInput } from './briefing.ts';
+import { headlineDrivers, importantItems, PUSH_TEXT, rankNews, type NewsInput } from './briefing.ts';
 import { gdeltQuery, matchTopics, topicIndex, topTopics } from './newsTopics.ts';
 import { canonicalUrl, parseFeed, parseGdelt, plainText } from './rss.ts';
 import { liveBlogActive, liveCandidates, parseLive } from './liveblog.ts';
@@ -88,7 +88,7 @@ describe('briefing', () => {
     ...over,
   });
 
-  it('collects events, important news and deadlines (max 3)', () => {
+  it('collects events and important news', () => {
     const items = importantItems(
       now,
       [
@@ -96,13 +96,15 @@ describe('briefing', () => {
         { startsAt: '2026-10-29T13:15:00Z', title: 'EZB-Zinsentscheid', importance: 5, sourceUrl: null },
       ],
       [news({ id: 2, title: 'Chipwerte unter Druck', importance: 5, positions: 2 }), news({ id: 3, importance: 2 })],
-      [{ title: 'Deutsch-Klausur', date: '2026-10-31' }, { title: 'Alte Klausur', date: '2026-10-20' }],
     );
-    expect(items.map((i) => i.text)).toEqual(['Fed-Zinsentscheid um 19:00 Uhr', 'Chipwerte unter Druck', 'Deutsch-Klausur in 3 Tagen']);
+    expect(items.map((i) => i.text)).toEqual(['Fed-Zinsentscheid um 19:00 Uhr', 'Chipwerte unter Druck']);
   });
 
-  it('formats day distances', () => {
-    expect([inDays(0), inDays(1), inDays(3)]).toEqual(['heute', 'morgen', 'in 3 Tagen']);
+  it('never mentions finance in a push', () => {
+    for (const text of Object.values(PUSH_TEXT)) expect(text).not.toMatch(/depot|markt|börse|briefing|kurs|\d/i);
+  });
+
+  it('counts days', () => {
     expect(daysBetween('2026-10-28', '2026-10-31')).toBe(3);
   });
 

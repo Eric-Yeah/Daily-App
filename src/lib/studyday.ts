@@ -1,6 +1,6 @@
-// "Dein Tag" from the Study App: timetable and substitutions (last Lanis fetch there) and exams.
+// School from the Study App: timetable and substitutions (last Lanis fetch there) and exams.
 // The Study App stores the parsed timetable and the substitution list as JSON in public.lanis_snapshots.
-import type { DayEntry } from '../data/types';
+import type { DayEntry, SchoolDay, UpcomingExam } from '../data/types';
 
 export interface TimetablePeriod {
   period: number;
@@ -57,15 +57,18 @@ const KIND_TEXT: Record<Substitution['kind'], string> = {
   other: 'Änderung',
 };
 
-export function buildStudyDay(timetable: unknown, substitutions: unknown, exams: Exam[], today: string): DayEntry[] {
+/** Lessons (as one line) and substitutions of one day. */
+export function schoolDay(timetable: unknown, substitutions: unknown, day: string): SchoolDay {
   const out: DayEntry[] = [];
+  let end: string | null = null;
 
-  if (isTimetable(timetable) && weekdayOf(today) <= 4 && !(timetable.validFrom && today < timetable.validFrom)) {
-    const lessons = timetable.lessons.filter((l) => l.weekday === weekdayOf(today)).sort((a, b) => a.period - b.period);
+  if (isTimetable(timetable) && weekdayOf(day) <= 4 && !(timetable.validFrom && day < timetable.validFrom)) {
+    const lessons = timetable.lessons.filter((l) => l.weekday === weekdayOf(day)).sort((a, b) => a.period - b.period);
     if (lessons.length) {
       const first = lessons[0];
       const last = lessons[lessons.length - 1];
       const count = lessons.reduce((n, l) => n + (l.span || 1), 0);
+      end = last.end;
       out.push({ time: first.start, title: 'Schule', sub: `${count} Stunden, bis ${last.end}`, tag: 'Schule' });
     }
   }
@@ -73,7 +76,7 @@ export function buildStudyDay(timetable: unknown, substitutions: unknown, exams:
   if (Array.isArray(substitutions)) {
     const periods = isTimetable(timetable) ? new Map(timetable.periods.map((p) => [p.period, p.start])) : new Map<number, string>();
     for (const s of substitutions as Substitution[]) {
-      if (!s || s.date !== today) continue;
+      if (!s || s.date !== day) continue;
       const first = Math.min(...(s.periods?.length ? s.periods : [0]));
       const subject = s.subject ?? s.subjectOld ?? '';
       const detail =
@@ -89,11 +92,17 @@ export function buildStudyDay(timetable: unknown, substitutions: unknown, exams:
     }
   }
 
-  for (const e of [...exams].sort((a, b) => a.date.localeCompare(b.date))) {
-    const d = daysBetween(today, e.date);
-    if (d < 0 || d > 14) continue;
-    const title = e.subject && !e.title.toLowerCase().includes(e.subject.toLowerCase()) ? `${e.subject}: ${e.title}` : e.title;
-    out.push({ time: 'Frist', title, sub: inDaysText(d), tag: 'Study' });
-  }
-  return out;
+  return { entries: out, end };
+}
+
+/** Exams from today on, soonest first, at most `maxDays` ahead. */
+export function upcomingExams(exams: Exam[], today: string, maxDays: number): UpcomingExam[] {
+  return [...exams]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((e) => ({
+      title: e.subject && !e.title.toLowerCase().includes(e.subject.toLowerCase()) ? `${e.subject}: ${e.title}` : e.title,
+      date: e.date,
+      inDays: daysBetween(today, e.date),
+    }))
+    .filter((e) => e.inDays >= 0 && e.inDays <= maxDays);
 }

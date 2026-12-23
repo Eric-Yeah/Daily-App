@@ -145,14 +145,14 @@ function PositionForm({
     });
     setBusy(false);
     if (err) setErrors({ form: err });
-    else go('depot');
+    else go('depot/positionen');
   };
 
   const del = async () => {
     if (!existing || !confirm(`„${existing.name}“ wirklich löschen? Das lässt sich nicht rückgängig machen.`)) return;
     const err = await remove(existing.id);
     if (err) setErrors({ form: err });
-    else go('depot');
+    else go('depot/positionen');
   };
 
   return (
@@ -165,7 +165,7 @@ function PositionForm({
         </Field>
         <Field label="ISIN" error={errors.isin}>
           <input
-            class="input mono"
+            class="input"
             value={isin}
             maxLength={14}
             autocapitalize="characters"
@@ -177,7 +177,7 @@ function PositionForm({
         </Field>
         <Field label="WKN (optional, wenn die ISIN fehlt)" error={errors.wkn}>
           <input
-            class="input mono"
+            class="input"
             value={wkn}
             maxLength={8}
             autocapitalize="characters"
@@ -189,7 +189,7 @@ function PositionForm({
         </Field>
         <Field label="Kurssymbol (leer = automatisch per ISIN oder WKN)" error={errors.symbol}>
           <input
-            class="input mono"
+            class="input"
             value={symbol}
             maxLength={40}
             autocapitalize="characters"
@@ -203,10 +203,10 @@ function PositionForm({
         )}
         <div class="field-row">
           <Field label="Stückzahl" error={errors.quantity}>
-            <input class="input mono" inputMode="decimal" value={quantity} onInput={(e) => setQuantity(e.currentTarget.value)} placeholder="12,5" />
+            <input class="input" inputMode="decimal" value={quantity} onInput={(e) => setQuantity(e.currentTarget.value)} placeholder="12,5" />
           </Field>
           <Field label="Einstand je Stück (€)" error={errors.cost}>
-            <input class="input mono" inputMode="decimal" value={cost} onInput={(e) => setCost(e.currentTarget.value)} placeholder="80,50" />
+            <input class="input" inputMode="decimal" value={cost} onInput={(e) => setCost(e.currentTarget.value)} placeholder="80,50" />
           </Field>
         </div>
       </section>
@@ -216,10 +216,10 @@ function PositionForm({
         <p class="card-sub">Investierst du jeden Monat einen festen Betrag? Das ist nur eine Notiz für deine Übersicht, gebucht wird nichts automatisch.</p>
         <div class="field-row">
           <Field label="Betrag pro Monat (€)" error={errors.savings}>
-            <input class="input mono" inputMode="decimal" value={savings} onInput={(e) => setSavings(e.currentTarget.value)} placeholder="leer = kein Sparplan" />
+            <input class="input" inputMode="decimal" value={savings} onInput={(e) => setSavings(e.currentTarget.value)} placeholder="leer = kein Sparplan" />
           </Field>
           <Field label="Ausführung am (optional)" error={errors.savingsDay}>
-            <input class="input mono" inputMode="numeric" value={savingsDay} maxLength={2} onInput={(e) => setSavingsDay(e.currentTarget.value)} placeholder="1–28" />
+            <input class="input" inputMode="numeric" value={savingsDay} maxLength={2} onInput={(e) => setSavingsDay(e.currentTarget.value)} placeholder="1–28" />
           </Field>
         </div>
       </section>
@@ -246,7 +246,7 @@ function PositionForm({
           </p>
         )}
         <Field label={`Eigene Verlustschwelle in % (leer = Standard ${formatInputNumber(lossThresholdPct)} %)`} error={errors.threshold}>
-          <input class="input mono" inputMode="decimal" value={threshold} onInput={(e) => setThreshold(e.currentTarget.value)} placeholder={formatInputNumber(lossThresholdPct)} />
+          <input class="input" inputMode="decimal" value={threshold} onInput={(e) => setThreshold(e.currentTarget.value)} placeholder={formatInputNumber(lossThresholdPct)} />
         </Field>
       </section>
 
@@ -327,7 +327,7 @@ function PositionForm({
         </p>
       )}
       <div class="actions actions--2">
-        <a class="button button--secondary" href="#/depot">
+        <a class="button button--secondary" href="#/depot/positionen">
           Abbrechen
         </a>
         <button class="button" type="submit" disabled={busy}>

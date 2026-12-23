@@ -7,7 +7,6 @@ import { formatDayShort, formatEuro, formatPct, formatPctArrow, MISSING, spokenP
 import { minuteLabel, ScrubChart, type ScrubPoint } from './ScrubChart';
 import { useSettings } from '../lib/settings';
 import { Euro } from './Euro';
-import { safeHref } from '../lib/safeUrl';
 
 /** A percent change: shown with sign (and arrow), read out as words, so the direction is not only a colour. */
 function Pct({ value, decimals = 1, withArrow = false }: { value: number | null; decimals?: number; withArrow?: boolean }) {
@@ -131,13 +130,13 @@ export function Sparkline({ history }: { history: { day: Date; value: number }[]
     pct: i > 0 && history[i - 1].value > 0 ? ((h.value - history[i - 1].value) / history[i - 1].value) * 100 : null,
   }));
   return (
-    <ScrubChart points={points} height={64} label={label} color="#8DB8FF">
+    <ScrubChart points={points} height={64} label={label} color="var(--link)">
       <svg class="chart" viewBox="0 0 320 64" height="64" preserveAspectRatio="none" role="img" aria-label={label}>
-        <path d={p.area} fill="#8DB8FF" fill-opacity="0.14" />
+        <path d={p.area} fill="var(--link)" fill-opacity="0.14" />
         <path
           d={p.line}
           fill="none"
-          stroke="#8DB8FF"
+          stroke="var(--link)"
           stroke-width="2.5"
           stroke-linecap="round"
           stroke-linejoin="round"
@@ -163,15 +162,15 @@ export function IntradayChart({ series }: { series: IntradaySeries }) {
     pct: series.prevClose > 0 ? ((pt.value - series.prevClose) / series.prevClose) * 100 : null,
   }));
   return (
-    <ScrubChart points={points} height={110} label={label} color="#8DB8FF">
+    <ScrubChart points={points} height={110} label={label} color="var(--link)">
       <svg class="chart" viewBox="0 0 320 110" height="110" preserveAspectRatio="none" role="img" aria-label={label}>
-        <line x1="0" y1={c.baselineY} x2="320" y2={c.baselineY} stroke="#4A5B70" stroke-width="1.5" stroke-dasharray="4 5" />
+        <line x1="0" y1={c.baselineY} x2="320" y2={c.baselineY} stroke="var(--input-border)" stroke-width="1.5" stroke-dasharray="4 5" />
         {c.end && (
           <>
-            <path d={c.area} fill="#8DB8FF" fill-opacity="0.14" />
-            <path d={c.line} fill="none" stroke="#8DB8FF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d={c.area} fill="var(--link)" fill-opacity="0.14" />
+            <path d={c.line} fill="none" stroke="var(--link)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
             {c.open && (
-              <line x1={c.end.x} y1={c.end.y} x2="320" y2={c.end.y} stroke="#3A4A5F" stroke-width="1.5" stroke-dasharray="2 5" />
+              <line x1={c.end.x} y1={c.end.y} x2="320" y2={c.end.y} stroke="var(--input-border)" stroke-width="1.5" stroke-dasharray="2 5" />
             )}
           </>
         )}
@@ -191,7 +190,7 @@ export function UsMiniChart({ points, prevClose, start, end, changePct, name }: 
   changePct: number;
 }) {
   const c = sessionChart(points, prevClose, { start, end }, { height: 44, top: 8, bottom: 38 });
-  const color = trend(changePct, 1) === 'neg' ? '#FF9C93' : trend(changePct, 1) === 'pos' ? '#6FDCAA' : '#A9B8C9';
+  const color = trend(changePct, 1) === 'neg' ? 'var(--neg)' : trend(changePct, 1) === 'pos' ? 'var(--pos)' : 'var(--muted)';
   const label = `Tageskurve${name ? ` ${name}` : ''}: ${spokenPct(changePct, 1)}`;
   // Index levels are not shown, only the change against the previous close.
   const scrub: ScrubPoint[] = points.map((pt, i) => ({
@@ -202,12 +201,12 @@ export function UsMiniChart({ points, prevClose, start, end, changePct, name }: 
   return (
     <ScrubChart points={scrub} height={44} label={label} color={color} compact>
       <svg class="chart" viewBox="0 0 320 44" height="44" preserveAspectRatio="none" role="img" aria-label={label}>
-        <line x1="0" y1={c.baselineY} x2="320" y2={c.baselineY} stroke="#4A5B70" stroke-width="1.5" stroke-dasharray="4 5" />
+        <line x1="0" y1={c.baselineY} x2="320" y2={c.baselineY} stroke="var(--input-border)" stroke-width="1.5" stroke-dasharray="4 5" />
         {c.end && (
           <>
             <path d={c.line} fill="none" stroke={color} stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
             {c.open && (
-              <line x1={c.end.x} y1={c.end.y} x2="320" y2={c.end.y} stroke="#3A4A5F" stroke-width="1.5" stroke-dasharray="2 5" />
+              <line x1={c.end.x} y1={c.end.y} x2="320" y2={c.end.y} stroke="var(--input-border)" stroke-width="1.5" stroke-dasharray="2 5" />
             )}
           </>
         )}
@@ -335,14 +334,6 @@ export function NumberedCard({ title, items, children }: { title: string; items:
       </ol>
       {children}
     </section>
-  );
-}
-
-export function ExternalLink({ href, children, class: className = 'link-strong' }: { href: string; children: ComponentChildren; class?: string }) {
-  return (
-    <a class={className} href={safeHref(href)} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
   );
 }
 

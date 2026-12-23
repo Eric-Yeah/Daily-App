@@ -1,39 +1,21 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Header } from '../components/Header';
-import { formatDateLong, formatPct } from '../lib/format';
+import { formatDateLong } from '../lib/format';
 import { currentSession, deletePasskey, listPasskeys, passkeysSupported, registerPasskey, signOut, useAuth, type PasskeyInfo } from '../lib/auth';
 import { biometricName, notificationSettingsHint } from '../lib/device';
-import { disableLock, lockEnabled, lockErrorText, webAuthnLock } from '../lib/lock';
+import { appLockEnabled, biometricReady, lockErrorText, removeBiometric, setAppLock, webAuthnLock } from '../lib/lock';
 import { aiSpentThisMonth, disablePush, enablePush, pushState, sendTestPush, type PushState } from '../lib/push';
+import { DISCLAIMER } from '../lib/disclaimer';
 import { isClockPinned } from '../lib/clock';
 import { updateSettings, useSettings } from '../lib/settings';
 import { getPrefs, RATES, setPrefs, speakSample, speechSupported, stopSpeech, useSpeech, VOICES } from '../lib/speech';
-import { parseHHMM } from '../lib/time';
-import { useSubPath } from '../router';
-import { LoansPage } from './loans/Loans';
 
-export const DISCLAIMER =
-  'Informationen, keine Anlageberatung. KI-Zusammenfassungen können Fehler enthalten, bitte das Original prüfen.';
-
-/** "Mehr" tab: #/mehr and #/mehr/verliehen/… */
+/** "Mehr" tab: settings and notes. */
 export function MoreTab() {
-  const [first, ...rest] = useSubPath();
-  return first === 'verliehen' ? <LoansPage path={rest} /> : <MorePage />;
-}
-
-function MorePage() {
   const s = useSettings();
   return (
     <main class="page">
       <Header dateLine="Einstellungen und Hinweise" title="Mehr" />
-
-      <section class="card gap-12">
-        <h2>Verliehen und geschuldet</h2>
-        <p class="card-sub card-sub--loose">Wer dir etwas schuldet und was du zurückgeben musst. Offenes steht auch unter „Heute“.</p>
-        <a class="button button--secondary button--wide button--link" href="#/mehr/verliehen">
-          Öffnen
-        </a>
-      </section>
 
       <section class="card gap-8">
         <h2>Anzeige</h2>
@@ -73,48 +55,6 @@ function MorePage() {
       <AiSection />
 
       <section class="card gap-8">
-        <h2>Markt</h2>
-        <label class="setting">
-          <span>
-            Handelsende
-            <span class="setting__hint">Ab dann zeigt „Heute“ die Abendansicht. Xetra: 17:30.</span>
-          </span>
-          <input
-            class="input mono"
-            type="time"
-            value={s.tradingEnd}
-            onChange={(e) => {
-              const v = e.currentTarget.value;
-              if (/^\d{2}:\d{2}$/.test(v) && parseHHMM(v) > 12 * 60) updateSettings({ tradingEnd: v });
-            }}
-          />
-        </label>
-        <label class="setting">
-          <span>
-            Verlustschwelle
-            <span class="setting__hint">Ab diesem Tagesverlust erscheint eine Position unter „Auffällig“. Pro Position änderbar.</span>
-          </span>
-          <select
-            class="input"
-            value={String(s.lossThresholdPct)}
-            onChange={(e) => updateSettings({ lossThresholdPct: Number(e.currentTarget.value) })}
-          >
-            {[-1, -2, -3, -4, -5, -7, -10].map((v) => (
-              <option key={v} value={String(v)}>
-                {formatPct(v, 0)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div class="setting">
-          <span>
-            Zeitzone
-            <span class="setting__hint">{s.timeZone}</span>
-          </span>
-        </div>
-      </section>
-
-      <section class="card gap-8">
         <h2>Hinweise</h2>
         <p class="disclaimer">{DISCLAIMER}</p>
         {isClockPinned && <p class="disclaimer">Testmodus: Die Uhrzeit ist über „?now=…“ festgelegt.</p>}
@@ -135,7 +75,8 @@ const TIMEOUTS: [number, string][] = [
 function SecuritySection() {
   const auth = useAuth();
   const s = useSettings();
-  const [enabled, setEnabled] = useState(lockEnabled());
+  const [enabled, setEnabled] = useState(biometricReady());
+  const [wholeApp, setWholeApp] = useState(appLockEnabled());
   const [available, setAvailable] = useState<boolean | null>(null);
   const [message, setMessage] = useState('');
   const [passkeys, setPasskeys] = useState<PasskeyInfo[] | null>(null);
@@ -172,16 +113,18 @@ function SecuritySection() {
     try {
       await webAuthnLock.enroll();
       setEnabled(true);
-      setMessage(`${biometricName()} ist eingerichtet. Ab dem nächsten Öffnen fragt Daily danach.`);
+      setWholeApp(appLockEnabled());
+      setMessage(`${biometricName()} ist eingerichtet. Das Depot öffnest du jetzt damit.`);
     } catch (e) {
       setMessage(lockErrorText(e));
     }
   };
 
   const disable = () => {
-    disableLock();
+    removeBiometric();
     setEnabled(false);
-    setMessage('Die Sperre ist auf diesem Gerät aus.');
+    setWholeApp(false);
+    setMessage('Entfernt. Das Depot fragt auf diesem Gerät jetzt nach deinem Passwort.');
   };
 
   return (
@@ -190,18 +133,18 @@ function SecuritySection() {
         <h2>Sicherheit</h2>
         <div class="setting">
           <span>
-            App-Sperre mit {biometricName()}
+            {biometricName()} fürs Depot
             <span class="setting__hint">
               {enabled
-                ? 'An auf diesem Gerät. Schützt vor fremden Händen am entsperrten Gerät.'
+                ? `Eingerichtet auf diesem Gerät. Das Depot öffnet sich nur mit ${biometricName()} oder Passwort.`
                 : available === false
                   ? 'Dieses Gerät bietet kein Face ID oder Touch ID für Web-Apps.'
-                  : `Beim Öffnen und nach einer Pause fragt Daily nach ${biometricName()}. Gilt nur für dieses Gerät, auf jedem Gerät einmal einrichten.`}
+                  : `Das Depot ist immer gesperrt. Ohne ${biometricName()} fragt es nach deinem Passwort. Auf jedem Gerät einmal einrichten.`}
             </span>
           </span>
           {enabled ? (
             <button class="button button--secondary" type="button" onClick={disable}>
-              Ausschalten
+              Entfernen
             </button>
           ) : (
             <button class="button" type="button" onClick={enroll} disabled={available === false}>
@@ -209,9 +152,25 @@ function SecuritySection() {
             </button>
           )}
         </div>
+        {enabled && (
+          <label class="setting">
+            <span>
+              Ganze App sperren
+              <span class="setting__hint">Fragt schon beim Öffnen von Daily, nicht erst beim Depot. Das Depot fragt dann trotzdem noch einmal.</span>
+            </span>
+            <input
+              type="checkbox"
+              checked={wholeApp}
+              onChange={(e) => {
+                setAppLock(e.currentTarget.checked);
+                setWholeApp(e.currentTarget.checked);
+              }}
+            />
+          </label>
+        )}
         <label class="setting">
           <span>
-            Sperren
+            Wieder sperren
             <span class="setting__hint">wenn Daily so lange im Hintergrund war</span>
           </span>
           <select
@@ -298,8 +257,8 @@ function SpeechSection() {
     <section class="card gap-8">
       <h2>Vorlesen</h2>
       <p class="setting__hint">
-        Die Briefings lassen sich anhören (Taste „Briefing anhören“ unter „Heute“). Die Stimme kommt von Google Cloud: Dafür wird nur der Text des
-        Briefings übertragen, sonst nichts. Du brauchst Internet. Im Monat sind höchstens 800.000 Zeichen möglich, das liegt unter dem kostenlosen
+        Unter „Heute“ liest dir die Taste „Dein Tag anhören“ Schule, Klausuren und Training vor. Aus dem Depot wird nie etwas vorgelesen. Die Stimme kommt
+        von Google Cloud: Dafür wird nur dieser Text übertragen, sonst nichts. Du brauchst Internet. Im Monat sind höchstens 800.000 Zeichen möglich, das liegt unter dem kostenlosen
         Kontingent von Google.
       </p>
       <label class="setting">
@@ -330,16 +289,16 @@ function SpeechSection() {
 }
 
 const PUSH_TIMES: { key: 'pushMorning' | 'pushAfternoon' | 'pushEvening'; label: string; options: string[] }[] = [
-  { key: 'pushMorning', label: 'Morgenbriefing', options: ['06:00', '06:30', '07:00', '07:30', '08:00'] },
-  { key: 'pushAfternoon', label: 'Mittag/Nachmittag', options: ['12:00', '13:00', '14:00', '15:00', '16:00'] },
-  { key: 'pushEvening', label: 'Abendbriefing', options: ['17:35', '17:45', '18:00', '18:30', '19:00', '20:00'] },
+  { key: 'pushMorning', label: 'Morgens', options: ['06:00', '06:30', '07:00', '07:30', '08:00'] },
+  { key: 'pushAfternoon', label: 'Mittags', options: ['12:00', '13:00', '14:00', '15:00', '16:00'] },
+  { key: 'pushEvening', label: 'Abends', options: ['17:35', '17:45', '18:00', '18:30', '19:00', '20:00'] },
 ];
 
 const pushHint = (): Record<PushState, string> => ({
   unsupported: 'Dieser Browser kann keine Benachrichtigungen.',
   'needs-install': 'Am iPhone geht das nur in der App vom Home-Bildschirm: Safari → Teilen → „Zum Home-Bildschirm“, dann Daily von dort öffnen.',
   denied: `Benachrichtigungen sind blockiert. ${notificationSettingsHint()}`,
-  off: 'Aus auf diesem Gerät. Die Nachrichten enthalten nie Zahlen, nur „Dein Briefing ist fertig“.',
+  off: 'Aus auf diesem Gerät. Die Nachrichten erinnern nur an deinen Tag, nie mit Zahlen oder etwas aus dem Depot.',
   on: 'An auf diesem Gerät.',
 });
 

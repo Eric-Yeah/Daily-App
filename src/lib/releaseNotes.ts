@@ -9,6 +9,19 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.19.0',
+    date: '2026-12-23',
+    title: 'Alltag statt nur Depot, im neuen Look',
+    notes: [
+      'Neuer Look: dunkel und ruhig, größere Schrift, einfache Listen statt Kästen und ein neues App-Icon.',
+      'Neue Tabs: Heute, Alltag, Depot und Mehr. Die News findest du jetzt im Depot.',
+      '„Heute“ zeigt nur, was gerade zählt. Oben steht groß, was als Nächstes kommt.',
+      '„Alltag“ sammelt Schule, Aufgaben, Training und Verliehenes, dazu die Woche mit deinen Klausuren.',
+      'Das Depot ist immer gesperrt und öffnet sich mit Face ID, Touch ID oder deinem Passwort. Die Sperre für die ganze App stellst du unter Mehr → Sicherheit ein.',
+      'Finanzen stehen nur noch im Depot, nicht mehr unter „Heute“, in Benachrichtigungen oder im Vorlesen.',
+    ],
+  },
+  {
     version: '0.18.0',
     date: '2026-12-23',
     title: 'Verliehen und geschuldet',

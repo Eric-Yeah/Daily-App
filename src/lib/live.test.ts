@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildStudyDay } from './studyday';
+import { schoolDay, upcomingExams } from './studyday';
 import { buildTraining } from './training';
 
 describe('buildTraining', () => {
@@ -40,7 +40,7 @@ describe('buildTraining', () => {
   });
 });
 
-describe('buildStudyDay', () => {
+describe('schoolDay and upcomingExams', () => {
   const timetable = {
     validFrom: '2026-09-01',
     periods: [
@@ -64,19 +64,28 @@ describe('buildStudyDay', () => {
     { title: 'Mathe-Klausur', date: '2026-11-30', subject: 'Mathe' },
   ];
 
-  it('builds school, substitutions and deadlines for today', () => {
-    expect(buildStudyDay(timetable, subs, exams, '2026-10-14')).toEqual([
-      { time: '07:45', title: 'Schule', sub: '3 Stunden, bis 13:00', tag: 'Schule' },
-      { time: '09:35', title: 'Entfall: PH', sub: 'Aufgaben im Kursordner', tag: 'Vertretung' },
-      { time: '12:15', title: 'Raumänderung: D', sub: 'Raum A101 → B204', tag: 'Vertretung' },
-      { time: 'Frist', title: 'Deutsch: Klausur', sub: 'in 3 Tagen', tag: 'Study' },
-    ]);
+  it('builds lessons and substitutions of a day', () => {
+    expect(schoolDay(timetable, subs, '2026-10-14')).toEqual({
+      end: '13:00',
+      entries: [
+        { time: '07:45', title: 'Schule', sub: '3 Stunden, bis 13:00', tag: 'Schule' },
+        { time: '09:35', title: 'Entfall: PH', sub: 'Aufgaben im Kursordner', tag: 'Vertretung' },
+        { time: '12:15', title: 'Raumänderung: D', sub: 'Raum A101 → B204', tag: 'Vertretung' },
+      ],
+    });
+    expect(schoolDay(timetable, subs, '2026-10-15').entries.map((e) => e.title)).toEqual(['Schule', 'Entfall: E']);
   });
 
   it('shows no school on weekends and tolerates missing data', () => {
-    expect(buildStudyDay(timetable, subs, [], '2026-10-17')).toEqual([]);
-    expect(buildStudyDay(null, null, [{ title: 'Bio-Test', date: '2026-10-15', subject: null }], '2026-10-14')).toEqual([
-      { time: 'Frist', title: 'Bio-Test', sub: 'morgen', tag: 'Study' },
+    expect(schoolDay(timetable, subs, '2026-10-17')).toEqual({ entries: [], end: null });
+    expect(schoolDay(null, null, '2026-10-14')).toEqual({ entries: [], end: null });
+  });
+
+  it('lists exams soonest first, with the subject, inside the window', () => {
+    expect(upcomingExams([...exams].reverse(), '2026-10-14', 60)).toEqual([
+      { title: 'Deutsch: Klausur', date: '2026-10-17', inDays: 3 },
+      { title: 'Mathe-Klausur', date: '2026-11-30', inDays: 47 },
     ]);
+    expect(upcomingExams(exams, '2026-10-18', 14)).toEqual([]);
   });
 });

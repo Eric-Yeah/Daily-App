@@ -1,13 +1,11 @@
-// Real data for the "Heute" views, read with the owner's login (RLS):
-// news, market events and briefings from the "daily" schema; training and "Dein Tag" from the Study App tables.
+// Real finance data for the Depot tab, read with the owner's login (RLS): news, market events and briefings
+// from the "daily" schema. Everyday data (school, training) is in day.ts.
 import { getSettings } from '../lib/settings';
-import { buildStudyDay, type Exam } from '../lib/studyday';
 import { daily, supabase } from '../lib/supabase';
 import { formatTime } from '../lib/format';
 import { readingMinutes } from '../lib/readingTime';
-import { buildTraining, type FitnessDay } from '../lib/training';
 import { isoDate, zonedParts } from '../lib/time';
-import { empty, failed, ok, type Block, type DayEntry, type MarketEvent, type NewsItem, type StoredNewsDetail, type Training } from './types';
+import { empty, failed, ok, type Block, type MarketEvent, type NewsItem, type StoredNewsDetail } from './types';
 
 const DAY = 86400000;
 
@@ -242,7 +240,7 @@ async function events(now: Date, offsetDays: number): Promise<Block<MarketEvent[
 }
 
 interface BriefingContent {
-  important: { text: string }[];
+  important: { text: string; kind?: string }[];
   marketNow: { text: string; url: string; ai: boolean } | null;
   drivers: { items: string[]; sourcesUrl: string; ai: boolean } | null;
 }
@@ -259,56 +257,27 @@ const NO_BRIEFING: Record<string, string> = {
   evening: 'Das Abendbriefing wird nach Handelsschluss erstellt.',
 };
 
-async function training(now: Date): Promise<Block<Training>> {
-  const today = todayIso(now);
-  const from = new Date(Date.parse(`${today}T12:00:00Z`) - 120 * DAY).toISOString().slice(0, 10);
-  const { data, error } = await supabase().from('fitness_daily').select('date,sessions,minutes,kinds').gte('date', from);
-  if (error) return failed('Trainingsdaten gerade nicht verfügbar.');
-  return ok(buildTraining((data ?? []) as FitnessDay[], today));
-}
-
-async function studyDay(now: Date): Promise<Block<DayEntry[]>> {
-  const today = todayIso(now);
-  const until = new Date(Date.parse(`${today}T12:00:00Z`) + 14 * DAY).toISOString().slice(0, 10);
-  const [snap, ex] = await Promise.all([
-    supabase().from('lanis_snapshots').select('kind,data'),
-    supabase().from('exams').select('title,date,subjects(name)').gte('date', today).lte('date', until),
-  ]);
-  if (snap.error && ex.error) return failed('Daten aus der Study App gerade nicht verfügbar.');
-  const tt = snap.data?.find((s) => s.kind === 'timetable')?.data ?? null;
-  const subs = snap.data?.find((s) => s.kind === 'substitutions')?.data ?? null;
-  const exams: Exam[] = (ex.data ?? []).map((e) => {
-    const subj = (e as { subjects: { name: string } | { name: string }[] | null }).subjects;
-    const name = Array.isArray(subj) ? subj[0]?.name : subj?.name;
-    return { title: e.title as string, date: e.date as string, subject: name ?? null };
-  });
-  const entries = buildStudyDay(tt, subs, exams, today);
-  return entries.length ? ok(entries) : empty('Heute nichts aus der Study App: kein Unterricht, keine Fristen in den nächsten 14 Tagen.');
-}
-
 export interface LiveMorning {
   news: Block<NewsItem[]>;
   events: Block<MarketEvent[]>;
   important: Block<string[]>;
-  training: Block<Training>;
-  day: Block<DayEntry[]>;
 }
 
 export async function liveMorning(now: Date): Promise<LiveMorning> {
-  const [news, ev, br, tr, day] = await Promise.all([
+  const [news, ev, br] = await Promise.all([
     depotNews(new Date(now.getTime() - DAY).toISOString(), 5),
     events(now, 0),
     briefing('morning', now),
-    training(now),
-    studyDay(now),
   ]);
+  // Briefings written before 0.19 may still hold a school deadline; those belong to "Heute".
+  const points = br.status === 'ok' ? (br.data?.important ?? []).filter((i) => i.kind !== 'deadline') : [];
   const important: Block<string[]> =
     br.status !== 'ok'
       ? br
-      : br.data && br.data.important.length
-        ? ok(br.data.important.map((i) => i.text))
+      : points.length
+        ? ok(points.map((i) => i.text))
         : empty(br.data ? 'Heute nichts Besonderes.' : NO_BRIEFING.morning);
-  return { news, events: ev, important, training: tr, day };
+  return { news, events: ev, important };
 }
 
 export async function liveAfternoon(now: Date): Promise<{ marketNow: Block<{ text: string; url: string }> }> {
@@ -322,17 +291,13 @@ export async function liveEvening(now: Date): Promise<{
   news: Block<NewsItem[]>;
   outlook: Block<MarketEvent[]>;
   drivers: Block<{ items: string[]; sourcesUrl: string }>;
-  trainingDone: Block<{ label: string; done: boolean }>;
 }> {
-  const [news, outlook, br, tr] = await Promise.all([
+  const [news, outlook, br] = await Promise.all([
     depotNews(new Date(Math.max(dayStart(now).getTime() + 6 * 3600000, now.getTime() - 12 * 3600000)).toISOString(), 4),
     events(now, 1),
     briefing('evening', now),
-    training(now),
   ]);
   const drivers: Block<{ items: string[]; sourcesUrl: string }> =
     br.status !== 'ok' ? br : br.data?.drivers ? ok(br.data.drivers) : empty(br.data ? 'Heute zu wenige Meldungen.' : NO_BRIEFING.evening);
-  const trainingDone: Block<{ label: string; done: boolean }> =
-    tr.status === 'ok' ? ok({ label: tr.data.dayTitle === 'Heute trainiert' ? `Training erledigt (${tr.data.weekLabel})` : 'Training heute', done: tr.data.dayTitle === 'Heute trainiert' }) : tr;
-  return { news, outlook, drivers, trainingDone };
+  return { news, outlook, drivers };
 }

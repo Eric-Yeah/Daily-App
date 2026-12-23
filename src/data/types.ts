@@ -120,7 +120,6 @@ export interface UsIndexCurve {
 }
 
 export interface MorningData {
-  weather: Block<{ tempC: number; text: string }>;
   indices: Block<IndexQuote[]>;
   important: Block<string[]>;
   depot: Block<{ summary: DepotSummary; closeDay: Date; history: { day: Date; value: number }[]; groups: GroupMove[]; missing?: number }>;
@@ -128,8 +127,6 @@ export interface MorningData {
   alert: Block<AlertItem | null>;
   news: Block<NewsItem[]>;
   events: Block<MarketEvent[]>;
-  training: Block<Training>;
-  day: Block<DayEntry[]>;
 }
 
 export interface AfternoonData {
@@ -148,14 +145,43 @@ export interface EveningData {
   us: Block<{ indices: UsIndexCurve[]; sessionStart: string; sessionEnd: string }>;
   outlook: Block<MarketEvent[]>;
   periods: Block<Kpi[]>;
-  trainingDone: Block<{ label: string; done: boolean }>;
 }
 
+/** Finance data. Only the unlocked Depot tab may use it (see lib/privacy.test.ts). */
 export interface DataSource {
   kind: 'mock' | 'none' | 'live';
   morning(now: Date): Promise<MorningData>;
   afternoon(now: Date): Promise<AfternoonData>;
   evening(now: Date): Promise<EveningData>;
+}
+
+/** One school day: the lessons as one line plus the substitutions. */
+export interface SchoolDay {
+  entries: DayEntry[];
+  end: string | null; // "13:00", null without lessons
+}
+
+export interface UpcomingExam {
+  title: string;
+  date: string; // YYYY-MM-DD
+  inDays: number;
+}
+
+export interface SchoolData {
+  today: SchoolDay;
+  tomorrow: SchoolDay;
+  exams: UpcomingExam[]; // soonest first
+}
+
+/** Everyday data: no finance in here. */
+export interface DayData {
+  weather: Block<{ tempC: number; text: string }>;
+  school: Block<SchoolData>;
+  training: Block<Training>;
+}
+
+export interface DaySource {
+  day(now: Date): Promise<DayData>;
   tasks: TaskStore;
   notes: DayNoteStore;
 }

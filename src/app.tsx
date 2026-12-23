@@ -4,14 +4,14 @@ import { SpeechBar } from './components/Listen';
 import { TabBar } from './components/TabBar';
 import { UpdateBanner, WhatsNew } from './components/Updates';
 import { useAuth } from './lib/auth';
-import { useLock } from './lib/lock';
+import { closeDepot, useLock } from './lib/lock';
 import { useResync } from './lib/resync';
 import { pullSettings } from './lib/settingsSync';
 import { stopSpeech, useSpeech } from './lib/speech';
 import { useRoute } from './router';
 import { LockScreen, LoginPage, NoAccessPage } from './views/Access';
 import { MoreTab } from './views/Pages';
-import { NewsTab } from './views/NewsTab';
+import { AlltagTab } from './views/alltag/Alltag';
 import { DepotTab } from './views/depot/Depot';
 import { Today } from './views/today/Today';
 
@@ -21,10 +21,15 @@ export function App() {
   const route = useRoute();
   const speech = useSpeech();
 
-  // Never keep reading depot figures aloud behind the lock or the privacy cover.
+  // Nothing is read aloud behind the lock or the privacy cover.
   useEffect(() => {
     if (lock.locked || lock.covered || auth.status !== 'ready') stopSpeech();
   }, [lock.locked, lock.covered, auth.status]);
+
+  // Another login starts with a locked Depot.
+  useEffect(() => {
+    if (auth.status === 'signed-out') closeDepot();
+  }, [auth.status]);
 
   useEffect(() => {
     if (auth.status === 'ready') void pullSettings();
@@ -58,8 +63,8 @@ export function App() {
     <div class={`app${reveal ? ' app--reveal' : ''}${speech.status !== 'idle' ? ' app--speaking' : ''}`}>
       <ErrorBoundary resetKey={route}>
         {route === 'heute' && <Today />}
+        {route === 'alltag' && <AlltagTab />}
         {route === 'depot' && <DepotTab />}
-        {route === 'news' && <NewsTab />}
         {route === 'mehr' && <MoreTab />}
       </ErrorBoundary>
       <SpeechBar />

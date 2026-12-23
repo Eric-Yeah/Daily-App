@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { today } from '../data/personal';
-import { isOverdue, loanStatus, loanTotals, sortLoans, useLoans, type Loan, type LoanStore } from '../data/loans';
+import { isDueSoon, isOverdue, loanStatus, loanTotals, sortLoans, useLoans, type Loan, type LoanStore } from '../data/loans';
 import { now } from '../lib/clock';
 import { Euro } from './Euro';
 
@@ -92,7 +92,7 @@ export function LoanRow({ loan, day, editable, onDone }: { loan: Loan; day: stri
           </button>
         ) : (
           editable && (
-            <a class="loan__action" href={`#/mehr/verliehen/e/${encodeURIComponent(loan.id)}`} aria-label={`${loan.person} bearbeiten`}>
+            <a class="loan__action" href={`#/alltag/verliehen/e/${encodeURIComponent(loan.id)}`} aria-label={`${loan.person} bearbeiten`}>
               Bearbeiten
             </a>
           )
@@ -102,19 +102,19 @@ export function LoanRow({ loan, day, editable, onDone }: { loan: Loan; day: stri
   );
 }
 
-/** Card on "Heute": only there while something is open. Never part of the read-aloud text. */
+/** Card on "Heute": only entries that are overdue or due soon. Never part of the read-aloud text. */
 export function LoanCard() {
   const { block, store } = useLoans();
-  const { listed, setDone, error } = useOpenLoans(block?.status === 'ok' ? block.data : [], store);
-  if (!listed.length) return null;
   const day = today(now());
+  const all = block?.status === 'ok' ? block.data : [];
+  const { listed, setDone, error } = useOpenLoans(all.filter((l) => isDueSoon(l, day)), store);
+  if (!listed.length) return null;
   const more = listed.length - MAX_ON_CARD;
   return (
     <section class="card" aria-labelledby="loans-title">
       <h2 class="loan-title" id="loans-title">
         Verliehen und geschuldet
       </h2>
-      <LoanTotals loans={listed} />
       <ul class="plain-list loan-list">
         {listed.slice(0, MAX_ON_CARD).map((l) => (
           <LoanRow key={l.id} loan={l} day={day} onDone={(done) => setDone(l.id, done)} />
@@ -126,10 +126,10 @@ export function LoanCard() {
         </p>
       )}
       <div class="actions actions--2">
-        <a class="button button--secondary" href="#/mehr/verliehen">
-          {more > 0 ? `Alle ansehen (${listed.length})` : 'Alle ansehen'}
+        <a class="button button--secondary" href="#/alltag/verliehen">
+          {more > 0 ? `${more} weitere ansehen` : 'Alle ansehen'}
         </a>
-        <a class="button button--secondary" href="#/mehr/verliehen/neu">
+        <a class="button button--secondary" href="#/alltag/verliehen/neu">
           Neuer Eintrag
         </a>
       </div>

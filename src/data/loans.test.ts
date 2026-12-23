@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createMemoryLoans, isOverdue, loanStatus, loanTotals, parseLoan, sortDone, sortLoans, type Loan, type LoanInput } from './loans';
+import { createMemoryLoans, isDueSoon, isOverdue, loanStatus, loanTotals, parseLoan, sortDone, sortLoans, type Loan, type LoanInput } from './loans';
 
 const TODAY = '2026-10-12';
 const loan = (id: string, over: Partial<Loan> = {}): Loan => ({
@@ -89,5 +89,12 @@ describe('memory store', () => {
     expect(await list()).toMatchObject([{ id, person: 'B', done: false, doneAt: null }]);
     await s.remove(id);
     expect(await list()).toEqual([]);
+  });
+});
+
+describe('isDueSoon', () => {
+  it('is for overdue entries and those due within three days', () => {
+    const due = (dueDate: string | null) => isDueSoon({ dueDate }, '2026-10-30');
+    expect(['2026-10-01', '2026-10-30', '2026-11-02', '2026-11-03', null].map(due)).toEqual([true, true, true, false, false]);
   });
 });

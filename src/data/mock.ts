@@ -14,16 +14,12 @@ import {
   ok,
   type AfternoonData,
   type DataSource,
-  type DayNoteStore,
   type EveningData,
   type GroupMove,
   type IntradaySeries,
   type MorningData,
   type NewsItem,
   type SeriesPoint,
-  type Task,
-  type TaskStore,
-  type Training,
   type UsIndexCurve,
 } from './types';
 
@@ -95,28 +91,6 @@ const EVENING_GROUPS: GroupMove[] = [
   { name: 'Sonstige Themen', sharePct: 4, changePct: -0.2 },
 ];
 
-function training(now: Date): Training {
-  const today = zonedParts(now, getSettings().timeZone).weekday; // 1…7
-  const plans = ['Pull', '', 'Push', '', 'Legs', 'Lauf', ''];
-  const labels = ['M', 'D', 'M', 'D', 'F', 'S', 'S'];
-  return {
-    dayTitle: 'Pull-Tag',
-    weekLabel: 'Woche 3',
-    plannedTime: '16:30',
-    lastWeekValue: '4 von 4',
-    lastWeekLabel: 'letzte Woche',
-    week: labels.map((label, i) => ({
-      label,
-      plan: plans[i],
-      state: i + 1 === today ? 'today' : plans[i] ? 'planned' : 'free',
-    })),
-    streakWeeks: 3,
-    thisWeek: { done: 0, planned: 4 },
-    last: { name: 'Legs', day: 'Freitag' },
-    url: EXAMPLE_URL,
-  };
-}
-
 function news(now: Date, items: [string, number, string, number][]): NewsItem[] {
   return items.map(([topic, positions, title, ageMin], i) => ({
     id: `mock-${i}`,
@@ -148,33 +122,6 @@ function usCurves(now: Date): { indices: UsIndexCurve[]; sessionStart: string; s
   };
 }
 
-function createMockTasks(): TaskStore {
-  let tasks: Task[] = [
-    { id: 't1', title: 'Aufgabe eins', done: false },
-    { id: 't2', title: 'Aufgabe zwei', done: true },
-    { id: 't3', title: 'Aufgabe drei', done: false },
-  ];
-  const listeners = new Set<() => void>();
-  const emit = () => listeners.forEach((l) => l());
-  return {
-    async list() {
-      return ok(tasks);
-    },
-    async add(title) {
-      tasks = [...tasks, { id: `t${Date.now()}`, title, done: false }];
-      emit();
-    },
-    async toggle(id, done) {
-      tasks = tasks.map((t) => (t.id === id ? { ...t, done } : t));
-      emit();
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
-}
-
 /** Attaches trading days (counted back from the last close) to example closing values. */
 function mockHistory(closeDay: Date, values: number[]): { day: Date; value: number }[] {
   const days = [closeDay];
@@ -182,30 +129,14 @@ function mockHistory(closeDay: Date, values: number[]): { day: Date; value: numb
   return values.map((value, i) => ({ day: days[i], value }));
 }
 
-export function createMockNotes(): DayNoteStore {
-  const notes = new Map<string, string>();
-  return {
-    async get(day) {
-      return ok(notes.get(day) ?? '');
-    },
-    async set(day, note) {
-      notes.set(day, note);
-      return true;
-    },
-  };
-}
-
 export function createMockSource(): DataSource {
   return {
     kind: 'mock',
-    tasks: createMockTasks(),
-    notes: createMockNotes(),
 
     async morning(now): Promise<MorningData> {
       const { tradingEnd } = getSettings();
       const closeDay = lastClosedTradingDay(now, { tradingEnd });
       return {
-        weather: ok({ tempC: 14, text: 'bewölkt' }),
         indices: ok([
           { name: 'DAX', changePct: 0.2 },
           { name: 'S&P 500', changePct: 0.5 },
@@ -221,7 +152,6 @@ export function createMockSource(): DataSource {
         important: ok([
           'Halbleiter-ETF liegt unter deiner Schwelle (−3,1 %)',
           'US-Inflationsdaten um 14:30 Uhr',
-          'Deutsch-Klausur in 3 Tagen',
         ]),
         depot: ok({
           summary: { value: 48215, changeAbs: 201, changePct: 0.42 },
@@ -250,12 +180,6 @@ export function createMockSource(): DataSource {
           { time: '14:30', title: 'US-Inflationsdaten' },
           { time: '16:00', title: 'Rede eines Notenbankers' },
           { time: '20:00', title: 'Quartalszahlen eines Top-Holdings' },
-        ]),
-        training: ok(training(now)),
-        day: ok([
-          { time: '07:45', title: 'Schule', sub: 'Stundenplan aus Lanis', tag: 'Schule' },
-          { time: '13:30', title: 'Lernen: Deutsch', sub: '90 Minuten Fokus-Timer', tag: 'Study' },
-          { time: 'Frist', title: 'Deutsch-Klausur', sub: 'in 3 Tagen', tag: 'Study' },
         ]),
       };
     },
@@ -342,7 +266,6 @@ export function createMockSource(): DataSource {
           { label: 'Monat', pct: 1.9, sub: new Intl.DateTimeFormat('de-DE', { month: 'long', timeZone: DEFAULT_TIME_ZONE }).format(now) },
           { label: 'Jahr', pct: 9.5, sub: 'seit Januar' },
         ]),
-        trainingDone: ok({ label: 'Pull-Training erledigt', done: true }),
       };
     },
   };

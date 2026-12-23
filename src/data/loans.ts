@@ -48,6 +48,16 @@ export interface LoanStore {
 
 export const isOverdue = (l: Pick<Loan, 'dueDate'>, today: string): boolean => l.dueDate !== null && l.dueDate < today;
 
+/** How many days ahead "Heute" shows an entry that has to come back. */
+export const LOAN_DUE_DAYS = 3;
+
+/** Overdue or due within the next days: worth a place on "Heute". Entries without a date never are. */
+export function isDueSoon(l: Pick<Loan, 'dueDate'>, today: string): boolean {
+  if (!l.dueDate) return false;
+  const limit = new Date(Date.parse(`${today}T12:00:00Z`) + LOAN_DUE_DAYS * 86400000).toISOString().slice(0, 10);
+  return l.dueDate <= limit;
+}
+
 /** Earliest "zurück bis" first (so overdue ones lead), entries without a due date last, then the oldest first. */
 export function sortLoans(loans: Loan[]): Loan[] {
   const due = (l: Loan) => l.dueDate ?? '9999-12-31';

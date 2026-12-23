@@ -1,10 +1,11 @@
 // Daily App – Edge Function "daily-briefing" (Deno).
 // - cron (x-daily-cron, every 15 minutes): creates the morning / afternoon / evening briefing once per day at
-//   the push time (or a default time) and sends the push ("Dein Morgenbriefing ist fertig", never numbers).
+//   the push time (or a default time) for the locked Depot tab, and sends the push for "Heute" ("Dein Tag im Überblick",
+//   never numbers, never finance).
 // - { op: "key" }: public VAPID key for the app (creates the key pair on first use).
 // - { op: "test" } with the owner's login: sends a test notification to the owner's devices.
 // Deploy: npx supabase functions deploy daily-briefing --no-verify-jwt --use-api --project-ref <ref>
-import { admin, adminPublic, isCron, json, CORS, ownerFromRequest, ownerId, ownerSettings } from '../_shared/admin.ts';
+import { admin, isCron, json, CORS, ownerFromRequest, ownerId, ownerSettings } from '../_shared/admin.ts';
 import { askJson, RULES, searchWeb } from '../_shared/ai.ts';
 import { hhmm, hhmmToMinutes, isoDay, minuteOfDay, parts } from '../_shared/berlin.ts';
 import {
@@ -16,7 +17,6 @@ import {
   rankNews,
   type BriefingContent,
   type BriefingKind,
-  type ExamInput,
   type NewsInput,
 } from '../_shared/briefing.ts';
 import { buildOpen, newsAbout, openSystem, openUser, OPEN_INDICES, OPEN_SCHEMA, OPEN_STOCKS, parseOpen, pickMovers, quoteOf, type MarketOpenContent, type Quote } from '../_shared/marketopen.ts';
@@ -88,17 +88,6 @@ async function loadNews(db: Db, sinceIso: string): Promise<NewsInput[]> {
       publishedAt: n.published_at as string,
       official: Boolean(n.official),
     };
-  });
-}
-
-async function loadExams(userId: string, todayIso: string): Promise<ExamInput[]> {
-  const pub = adminPublic();
-  const until = new Date(Date.parse(`${todayIso}T12:00:00Z`) + 3 * 86400_000).toISOString().slice(0, 10);
-  const { data } = await pub.from('exams').select('title, date, subjects(name)').eq('user_id', userId).gte('date', todayIso).lte('date', until);
-  return (data ?? []).map((e: { title: string; date: string; subjects: { name: string } | null }) => {
-    const subject = e.subjects?.name;
-    const title = subject && !e.title.toLowerCase().includes(subject.toLowerCase()) ? `${subject}: ${e.title}` : e.title;
-    return { title, date: e.date };
   });
 }
 
@@ -272,7 +261,7 @@ async function makeOpen(db: Db, now: Date, budget: number, tz: string, debug: st
   return buildOpen({ day: today, now, asOf, indices, gainers, losers, ai });
 }
 
-async function generate(db: Db, kind: BriefingKind, now: Date, userId: string, budget: number, tz: string, debug: string[]): Promise<BriefingContent> {
+async function generate(db: Db, kind: BriefingKind, now: Date, budget: number, tz: string, debug: string[]): Promise<BriefingContent> {
   const today = isoDay(parts(now, tz));
   const morningStart = new Date(now.getTime() - (minuteOfDay(parts(now, tz)) - 6 * 60) * 60_000); // 06:00 today
   const since = kind === 'morning' ? new Date(now.getTime() - 16 * 3600_000) : morningStart;
@@ -293,7 +282,6 @@ async function generate(db: Db, kind: BriefingKind, now: Date, userId: string, b
       now,
       (events ?? []).map((e: Record<string, unknown>) => ({ startsAt: e.starts_at as string, title: e.title as string, importance: e.importance as number, sourceUrl: e.source_url as string | null })),
       news,
-      await loadExams(userId, today),
       tz,
     ),
     marketNow: null,
@@ -309,7 +297,7 @@ async function generate(db: Db, kind: BriefingKind, now: Date, userId: string, b
     content.marketNow = wrap?.points.length && url ? { text: wrap.points.slice(0, 2).join(' '), url, ai: true } : headlineMarketNow(top);
   }
   if (kind === 'evening' && top.length) {
-    content.drivers = wrap?.points.length ? { items: wrap.points, sourcesUrl: '#/news', ai: true } : headlineDrivers(top);
+    content.drivers = wrap?.points.length ? { items: wrap.points, sourcesUrl: '#/depot/news', ai: true } : headlineDrivers(top);
   }
   return content;
 }
@@ -347,7 +335,7 @@ Deno.serve(async (req) => {
 
     const { data: existing } = await db.from('briefings').select('pushed_at').eq('kind', kind).eq('day', today).maybeSingle();
     if (!existing || force) {
-      const content = await generate(db, kind, now, owner, settings.aiBudgetUsdMonth, settings.timeZone, done);
+      const content = await generate(db, kind, now, settings.aiBudgetUsdMonth, settings.timeZone, done);
       await db.from('briefings').upsert({ kind, day: today, content, created_at: now.toISOString(), pushed_at: existing?.pushed_at ?? null });
       done.push(`${kind}:created`);
     }

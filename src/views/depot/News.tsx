@@ -1,20 +1,21 @@
 import { useEffect, useState } from 'preact/hooks';
-import { SkeletonCard, StateCard } from '../components/Block';
-import { NewsList } from '../components/Content';
-import { Header } from '../components/Header';
-import { WrapCard } from '../components/Wrap';
-import { loadNews, type LiveNews } from '../data/live';
-import { currentSession } from '../lib/auth';
-import { useNow } from '../lib/clock';
-import { MARKETS } from '../lib/markets';
-import { useResync } from '../lib/resync';
-import { activeCount, applyFilter, DEFAULT_FILTER, hiddenCount, marketCounts, type NewsFilter } from '../lib/newsFilter';
-import type { Block } from '../data/types';
-import { DISCLAIMER } from './Pages';
+import { SkeletonCard, StateCard } from '../../components/Block';
+import { NewsList } from '../../components/News';
+import { Header } from '../../components/Header';
+import { WrapCard } from '../../components/Wrap';
+import { loadNews, type LiveNews } from '../../data/live';
+import { currentSession } from '../../lib/auth';
+import { useNow } from '../../lib/clock';
+import { MARKETS } from '../../lib/markets';
+import { useResync } from '../../lib/resync';
+import { activeCount, applyFilter, DEFAULT_FILTER, hiddenCount, marketCounts, type NewsFilter } from '../../lib/newsFilter';
+import type { Block } from '../../data/types';
+import { DISCLAIMER } from '../../lib/disclaimer';
+import { DepotNav } from './DepotNav';
 
 const PAGE = 40;
 
-export function NewsTab() {
+export function NewsPage() {
   const now = useNow(60_000);
   const [block, setBlock] = useState<Block<LiveNews[]>>();
   const [filter, setFilter] = useState<NewsFilter>(DEFAULT_FILTER);
@@ -42,6 +43,7 @@ export function NewsTab() {
     return (
       <main class="page">
         <Header dateLine="Meldungen zu deinen Themen" title="News" />
+        <DepotNav current="news" />
         <StateCard title="Nach der Anmeldung" message="Meldungen gibt es, sobald du angemeldet bist." />
       </main>
     );
@@ -59,6 +61,7 @@ export function NewsTab() {
   return (
     <main class="page">
       <Header dateLine="Letzte 48 Stunden" title="News" />
+      <DepotNav current="news" />
       <WrapCard />
       {!block && <SkeletonCard height={240} />}
       {block && block.status !== 'ok' && <StateCard title="News" message={block.message} error={block.status === 'error'} />}

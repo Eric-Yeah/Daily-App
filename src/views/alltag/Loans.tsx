@@ -9,9 +9,9 @@ import { now } from '../../lib/clock';
 import { formatInputNumber } from '../../lib/format';
 import { go } from '../../router';
 
-const HOME = 'mehr/verliehen';
+const HOME = 'alltag/verliehen';
 
-/** #/mehr/verliehen, #/mehr/verliehen/neu, #/mehr/verliehen/e/<id> */
+/** #/alltag/verliehen, #/alltag/verliehen/neu, #/alltag/verliehen/e/<id> */
 export function LoansPage({ path }: { path: string[] }) {
   const { block, store } = useLoans();
   const [first, id] = path;
@@ -90,8 +90,8 @@ function LoansHome({ loans, store }: { loans: Loan[]; store: LoanStore }) {
           </ul>
         </section>
       )}
-      <a class="button button--secondary button--wide button--link" href="#/heute">
-        Zu Heute
+      <a class="button button--secondary button--wide button--link" href="#/alltag">
+        Zum Alltag
       </a>
     </main>
   );
@@ -138,7 +138,7 @@ function LoanForm({ existing, store }: { existing?: Loan; store: LoanStore }) {
         <Choice label="Betrag oder Gegenstand" value={kind} onChange={setKind} options={[['money', 'Betrag'], ['item', 'Gegenstand']]} />
         {kind === 'money' ? (
           <Field key="money" label="Betrag in €" error={errors.amount}>
-            <input class="input mono" inputMode="decimal" value={amount} maxLength={12} placeholder="12,50" onInput={(e) => setAmount(e.currentTarget.value)} />
+            <input class="input" inputMode="decimal" value={amount} maxLength={12} placeholder="12,50" onInput={(e) => setAmount(e.currentTarget.value)} />
           </Field>
         ) : (
           <Field key="item" label="Gegenstand" error={errors.item}>
